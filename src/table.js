@@ -44,7 +44,7 @@ function hear() { if (answer && !scenes.length && performance.now() >= answer.at
 
 const LEVELS = ['gentle', 'even', 'hard', 'master'], LEVEL_NAMES = LEVELS.map(l => say(l)), SIDES = [say('side0'), say('side1')], winsTitle = side => say('wins', { who: SIDES[side].toLocaleUpperCase(LANG) });
 // Choices on the title screen, remembered for next time.
-const opt = { two: 0, level: 1, side: 0, lot: 0, ...saved.get('options', {}) }, tally = saved.get('tally', {}); let fresh = false;
+const opt = { two: 0, level: 0, side: 0, clock: 0, signs: 0, letters: 1, fights: null, ...saved.get('options', {}) }, tally = saved.get('tally', {}); let fresh = false;
 function goodRow(id, names, at, act) { while ($(id).children.length < names.length) $(id).append(document.createElement('button')); names.forEach((name, n) => { const b = $(id).children[n]; b.textContent = name; b.classList.toggle('on', n === at); b.setAttribute('aria-pressed', n === at); b.onclick = () => act(n); }); }
 function choose(key, value) { opt[key] = value; saved.set('options', opt); fresh = true; reset(); sound(420 + value * 90, 0.07, 'triangle', 480 + value * 90, 0.12); }
 function showChoices(waitingGame) {
@@ -62,7 +62,7 @@ const savedGame = () => FIXED_SEED ? null : goodSave(saved.get('state', null));
 // result: 1 I won, -1 I lost, 0 drawn
 function finish(result, title, detail) { hush(); saved.remove_('state'); if (!g.two) { const t = tally[tallyKey()] ??= [0, 0, 0]; t[result > 0 ? 0 : result < 0 ? 1 : 2]++; if (!FIXED_SEED) saved.set('tally', tally); } endRound(result >= 0, { title, detail }); if (result > 0) [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => sound(f, 0.3, 'triangle', f, 0.13), i * 110)); else sound(330, 0.5, 'triangle', 220, 0.14); }
 let heraldTimer = 0; function herald(text, seconds = 1.4) { tell(text); $('herald').textContent = text; $('herald').classList.add('show'); heraldTimer = seconds; }
-$('yield').onclick = resign; for (const id of ['hint', 'undo', 'pass', 'estimate']) if ($(id)) $(id).onclick = () => _stepPressed.add(ACTIONS[id][0]);
+$('yield').onclick = resign; for (const id of ['hint', 'undo', 'skip']) $(id).onclick = () => _stepPressed.add(ACTIONS[id === 'skip' ? 'cancel' : id][0]);
 const lastPointer = new THREE.Vector2(); const pointerMoved = () => { if (lastPointer.equals(pointer)) return false; lastPointer.copy(pointer); return true; };
 addEventListener('keydown', e => { if (state === 'paused' && e.key.toLowerCase() === 'g' && !e.repeat && !e.ctrlKey && !e.metaKey) resign(); }); 
-function resign() { if (typeof look !== 'undefined' && look) return; show('playing'); hush(); scenes = []; layout(); const loser = g.two ? g.turn : g.me, name = SIDES[loser]; finish(g.two ? 1 : -1, g.two ? winsTitle(1 - loser) : say('resigned'), say('gaveUp', { who: name })); }
+function resign() { show('playing'); hush(); scenes = []; layout(); const loser = g.two ? match.turn(g) : g.me; finish(g.two ? 1 : -1, g.two ? winsTitle(1 - loser) : say('resigned'), say('gaveUp', { who: SIDES[loser] })); }

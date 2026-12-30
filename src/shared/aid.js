@@ -1,9 +1,10 @@
 // ---- For everyone: languages, options, screen readers, and when something breaks -----------------
 const comfort = { motion: 'auto', glow: true, ...saved.get('comfort', {}) }, _still = matchMedia('(prefers-reduced-motion: reduce)');
 const calm = () => comfort.motion === 'auto' ? _still.matches : comfort.motion === 'less';
-// A browser may go on reporting the language it was first opened in; Intl follows the desktop's.
-const LANG = pickLanguage(WORDS, [saved.get('lang', null), Intl.DateTimeFormat().resolvedOptions().locale, ...navigator.languages].filter(Boolean)), say = speaker(WORDS, LANG);
-document.documentElement.lang = LANG;
+
+// The fonts. FACE is for text drawn on a canvas too. HAN is named only for Chinese, so nothing else looks different:
+// without it a computer may choose Japanese shapes, or an old bitmap font. In a font list of its own, a game adds it before the last.
+const HAN = '"Noto Sans CJK SC", "Noto Sans SC", "Source Han Sans SC", "PingFang SC", "Microsoft YaHei"', _face = han => `ui-monospace, "JetBrainsMono Nerd Font", ${han ? `${HAN}, ` : ''}monospace, sans-serif`, FACE = _face(LANG === 'zh');
 
 // Texts name keys as {Space}, and those show as keys. Other gaps are filled in as usual.
 const _KEY = /\{(Space|Esc|← →|\?|[A-Z])\}/;
@@ -17,10 +18,12 @@ const put_ = (id, text) => { if ($(id).textContent !== text) $(id).textContent =
   root.setProperty('--text', text); root.setProperty('--bright', readable(accent, ground, 4.5)); root.setProperty('--soft', readable(blend(foreground, ground, 0.35), ground, 4.5)); root.setProperty('--edge', readable(blend(foreground, ground, 0.6), ground, 3));
   for (const name of ['red', 'orange', 'yellow', 'green']) root.setProperty(`--${name}-text`, readable(PALETTE[name], ground, 4.5));
   const style = document.createElement('style'); style.textContent = `
-    body { color: var(--text); font-family: ui-monospace, "JetBrainsMono Nerd Font", monospace, sans-serif; } .key, .screen h1, button b { color: var(--bright); } .dim { color: var(--soft); }
+    body { color: var(--text); font-family: ${FACE}; } .key, .screen h1, button b { color: var(--bright); } .dim { color: var(--soft); }
     button { color: var(--text); border-color: var(--edge); } .row, #hud, #panel { flex-wrap: wrap; } .screen { overflow: auto; } .screen > div { margin: auto; max-width: min(92vw, 1000px); box-sizing: border-box; outline: none; }
     :focus-visible { outline: 3px solid var(--bright); outline-offset: 2px; } button.plain { background: none; border: none; padding: 4px 10px; font-size: 18px; } .away { position: fixed; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     #options .row { align-items: center; justify-content: flex-start; margin: 10px 0; } #options .row > span { width: 7.5em; text-align: right; margin-inline-end: 8px; } #log { width: min(80vw, 860px); height: 34vh; font: 13px monospace; background: var(--background); color: var(--text); pointer-events: auto; }
+    /* Chinese may break after any letter: short labels stay whole, and no line is left with one letter. */
+    button:lang(zh) { font-family: ${_face(true)}; } :is(h1, h2, button, td.key, .row > span, #hud > span):lang(zh) { word-break: keep-all; overflow-wrap: break-word; } :is(p, td):lang(zh) { text-wrap: pretty; }
     @media (max-height: 640px) { .screen > div { padding: 12px 24px; } .screen h1 { font-size: 34px; margin-bottom: 4px; } .screen p, button { font-size: 15px; } .row { margin: 5px 0 !important; } }
     @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }`; document.head.append(style);
   document.body.insertAdjacentHTML('beforeend', '<div id="live" class="away" aria-live="polite" aria-atomic="true"></div><div id="alert" class="away" aria-live="assertive" aria-atomic="true"></div><div id="mirror" class="away" role="group"></div><div id="options" class="screen"><div><h1 data-say="options"></h1><div id="settings"></div><p id="log-says" class="dim" data-say="logSays" hidden></p><textarea id="log" readonly hidden></textarea><p class="dim" data-say="back"></p></div></div>');
@@ -37,7 +40,7 @@ function _attend() {
 }
 
 // tell: read out when there is a pause. urge: read out at once, for the answer to a key.
-const _polite = caller(0.5), _urgent = caller(0.05), tell = text => _polite.say(text), urge = text => _urgent.say(text);
+const _polite = caller(0.5, LANG), _urgent = caller(0.05, LANG), tell = text => _polite.say(text), urge = text => _urgent.say(text);
 function _announce(dt) { for (const [voice, id] of [[_polite, 'live'], [_urgent, 'alert']]) { const text = voice.next(dt); if (text) $(id).textContent = text; } }
 
 // The board again as buttons, for screen readers: name says what it is, cells what is on each spot. Arrow keys
@@ -57,12 +60,12 @@ let _optionsFrom = 'title';
 function _setting(name, choices, at, act) {
   const row = document.createElement('div'), label = document.createElement('span'); row.className = 'row'; row.setAttribute('role', 'group'); row.setAttribute('aria-label', name); label.textContent = name; row.append(label);
   choices.forEach((text, n) => { const b = document.createElement('button'); b.textContent = text; b.onclick = () => { act(n); mark(n); }; row.append(b); });
-  const mark = on => [...row.querySelectorAll('button')].forEach((b, n) => { b.classList.toggle('on', n === on); if (on >= 0) b.setAttribute('aria-pressed', n === on); }); mark(at); $('settings').append(row);
+  const mark = on => [...row.querySelectorAll('button')].forEach((b, n) => { b.classList.toggle('on', n === on); if (on >= 0) b.setAttribute('aria-pressed', n === on); }); mark(at); $('settings').append(row); return row;
 }
 const _comfortable = (key, value) => { comfort[key] = value; saved.set('comfort', comfort); };
 function openOptions() {
   _optionsFrom = state; $('settings').replaceChildren(); $('log').hidden = $('log-says').hidden = true; const langs = Object.keys(SHARED_WORDS);
-  _setting(say('optLanguage'), [say('auto'), ...langs.map(l => SHARED_WORDS[l].language)], langs.indexOf(saved.get('lang', null)) + 1, n => { if (n) saved.set('lang', langs[n - 1]); else saved.remove('lang'); location.reload(); });
+  const names = _setting(say('optLanguage'), [say('auto'), ...langs.map(l => SHARED_WORDS[l].language)], langs.indexOf(saved.get('lang', null)) + 1, n => { if (n) saved.set('lang', langs[n - 1]); else saved.remove('lang'); location.reload(); }); langs.forEach((l, i) => { names.querySelectorAll('button')[i + 1].lang = tagOf(l); });
   _setting(say('optMotion'), [say('motionAuto'), say('motionLess'), say('motionFull')], ['auto', 'less', 'full'].indexOf(comfort.motion), n => _comfortable('motion', ['auto', 'less', 'full'][n]));
   if (PALETTE.mode === 'dark') _setting(say('optGlow'), [say('on'), say('off')], comfort.glow ? 0 : 1, n => _comfortable('glow', n === 0));
   _setting(say('optSound'), [say('on'), say('off')], _muted ? 1 : 0, n => { _muted = n === 1; saved.set('muted', _muted); });

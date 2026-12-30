@@ -30,5 +30,11 @@ const SHARED_WORDS = {
     options: 'OPTIONEN', optionsKey: 'Optionen {O}', optLanguage: 'Sprache', optMotion: 'Bewegung', motionAuto: 'Wie im System', motionLess: 'Weniger', motionFull: 'Voll', optGlow: 'Leuchten', optSound: 'Ton', on: 'An', off: 'Aus', optLog: 'Protokoll', showLog: 'Zeigen', saveLog: 'Als Datei speichern', logSays: 'Was zuletzt geschah. Es bleibt auf diesem Computer, solange du es nicht teilst.', back: 'Zurück mit {Esc}',
     broken: 'Etwas ist schiefgegangen. Dein Spiel ist gespeichert: Mehr steht im Protokoll in den Optionen.', lostGraphics: 'Die Grafik hat kurz ausgesetzt', no3d: 'KEIN 3D', no3dSays: 'Dieses Spiel braucht WebGL, und der Browser konnte es auf diesem Computer nicht starten.',
   },
+  zh: {
+    language: '简体中文', auto: '自动', begin: '按 {Space} 开始', paused: '已暂停', resumeKey: '按 {Esc} 继续', leave: '按 {Q} 返回 Game Vibes', again: '按 {Space} 再玩一次', newBest: '新纪录！', best: '最佳',
+    controls: '操作', arrows: '方向键 / WASD', mouse: '鼠标', space: '空格 / Enter', kPause: '暂停、继续、返回游戏列表', kMute: '开关声音', kOptions: '选项（暂停时或标题画面）', kInfo: '朗读当前局势', close: '按任意键关闭',
+    options: '选项', optionsKey: '选项 {O}', optLanguage: '语言', optMotion: '动态效果', motionAuto: '跟随系统', motionLess: '减少', motionFull: '完整', optGlow: '光晕', optSound: '声音', on: '开', off: '关', optLog: '日志', showLog: '显示', saveLog: '保存为文件', logSays: '最近发生的事情。除非你主动分享，否则只留在这台电脑上。', back: '按 {Esc} 返回',
+    broken: '出错了。你的游戏已保存，详情请看选项中的日志。', lostGraphics: '画面中断了一下', no3d: '无法显示 3D', no3dSays: '本游戏需要 WebGL，但浏览器无法在这台电脑上启动它。',
+  },
 };
 for (const [lang, words] of Object.entries(SHARED_WORDS)) WORDS[lang] = { ...words, ...WORDS[lang] };

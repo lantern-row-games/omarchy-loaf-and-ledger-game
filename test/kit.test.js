@@ -1,11 +1,24 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { blend, caller, contrast, logbook, pacer, padKeys, pickLanguage, readable, speaker } from '../src/shared/kit.js';
+import { blend, caller, contrast, listed, logbook, pacer, padKeys, pickLanguage, readable, sentences, speaker } from '../src/shared/kit.js';
 
 const WORDS = { en: { hi: 'Hi {who}', n: { one: '{n} tile', other: '{n} tiles' }, only: 'Only here {Space}' }, pt: { hi: 'Olá {who}', n: { one: '{n} pedra', other: '{n} pedras' } } };
 
 test('the first language on the list that the game speaks is used, whatever its country', () => {
   assert.deepEqual([['pt-BR', 'en'], ['ja', 'PT'], ['en-GB', 'pt'], ['ja'], []].map(l => pickLanguage(WORDS, l)), ['pt', 'pt', 'en', 'en', 'en']);
+});
+test('Chinese is spoken to every Chinese system, those that write Traditional too', () => {
+  const words = { ...WORDS, zh: {} };
+  assert.deepEqual(['zh', 'zh-CN', 'zh-Hans-CN', 'zh-SG', 'zh-TW', 'zh-HK', 'zh-Hant-TW'].map(tag => pickLanguage(words, [tag, 'en'])), Array(7).fill('zh'));
+});
+test('a language with one form uses it for every number', () => {
+  const zh = speaker({ en: WORDS.en, zh: { n: { other: '{n} 张牌' } } }, 'zh');
+  assert.deepEqual([0, 1, 2, 12345].map(n => zh('n', { n })), ['0 张牌', '1 张牌', '2 张牌', '12,345 张牌']);
+});
+test('pieces are put together the way the language does it', () => {
+  assert.deepEqual([listed(['3-5', '', 'fits'], 'en'), listed(['3-5', undefined, '可以接'], 'zh')], ['3-5, fits', '3-5，可以接']);
+  assert.equal(sentences(['One', null, 'Two.', 'Three!', 'Four?', 'Five:'], 'en'), 'One. Two. Three! Four? Five:');
+  assert.equal(sentences(['一', '', '二。', '三！', '四？', '五：', '六…', '七'], 'zh'), '一。二。三！四？五：六…七。');
 });
 test('gaps are filled, and numbers written the way the language does', () => {
   const en = speaker(WORDS, 'en'), pt = speaker(WORDS, 'pt');
@@ -91,6 +104,11 @@ test('lines for a screen reader wait a moment, then go together', () => {
   assert.equal(voice.next(0.5), 'One.\u00a0');
   voice.say('One');
   assert.equal(voice.next(0.5), 'One.');
+});
+
+test('lines for a screen reader end the Chinese way in Chinese', () => {
+  const voice = caller(0.5, 'zh'); voice.say('左家跳过'); voice.say('轮到你了！');
+  assert.equal(voice.next(1), '左家跳过。轮到你了！');
 });
 
 test('a gamepad stands for keys', () => {

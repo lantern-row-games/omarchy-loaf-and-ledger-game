@@ -7,7 +7,8 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "test": "node scripts/build.mjs --check && node --test",
-    "coverage": "node --test --experimental-test-coverage --test-coverage-include=src/rules.js --test-coverage-include=src/shared/kit.js --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100",
+    "coverage": "node --test --experimental-test-coverage --test-coverage-include=src/rules.js --test-coverage-include=src/mind.js --test-coverage-include=src/match.js --test-coverage-include=src/walk.js --test-coverage-include=src/poses.js --test-coverage-include=src/scenes.js --test-coverage-include=src/shared/kit.js --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100",
+    "levels": "node scripts/levels.mjs",
     "mutation": "bash scripts/mutation.sh",
     "check": "npm test && npm run coverage && npm run mutation",
     "browser": "bash scripts/browser.sh"
@@ -15,6 +16,21 @@
   "mutation": {
     "src/rules.js": [
       "test/rules.test.js"
+    ],
+    "src/mind.js": [
+      "test/mind.test.js"
+    ],
+    "src/match.js": [
+      "test/match.test.js"
+    ],
+    "src/walk.js": [
+      "test/walk.test.js"
+    ],
+    "src/poses.js": [
+      "test/scenes.test.js"
+    ],
+    "src/scenes.js": [
+      "test/scenes.test.js"
     ],
     "src/shared/kit.js": [
       "test/kit.test.js"

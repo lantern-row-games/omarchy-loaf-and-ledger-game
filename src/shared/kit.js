@@ -1,6 +1,7 @@
 // ---- Kit: what every game shares and can be tested without a page ----------------------------------
 // Languages. words: { en: { key: 'text with {gaps}' or { one, other } }, ... }. English has every key; a
-// language that lacks one falls back to it. wanted: the languages the player prefers, best first.
+// language that lacks one falls back to it. wanted: the languages the player prefers, best first. The country is
+// left out, so zh-TW and zh-HK get Simplified Chinese: easier for their readers than English.
 export function pickLanguage(words, wanted) {
   for (const tag of wanted) {
     const short = tag.toLowerCase().split('-')[0];
@@ -15,6 +16,11 @@ export function speaker(words, lang) {
     return text.replace(/\{(\w+)\}/g, (gap, name) => typeof gaps[name] === 'number' ? number.format(gaps[name]) : gaps[name] ?? gap);
   };
 }
+
+// Pieces put together the way the language does it, leaving out the empty ones. listed: with commas. sentences:
+// each with a full stop, unless it ends in a mark of its own. Chinese has marks as wide as a letter, and no spaces.
+export const listed = (parts, lang) => parts.filter(Boolean).join(lang === 'zh' ? '，' : ', ');
+export const sentences = (lines, lang) => lines.filter(Boolean).map(line => /[.!?:。！？：…]$/.test(line) ? line : `${line}${lang === 'zh' ? '。' : '.'}`).join(lang === 'zh' ? '' : ' ');
 
 // Colours are '#rrggbb'. contrast: 1 for the same, 21 for black on white. readable: the colour itself, or as
 // near to it as can be read on the ground it stands on. blend: k of the way from a to b.
@@ -53,14 +59,14 @@ export function pacer() {
 }
 
 // Gathers lines for a screen reader and hands them over together, so that none cuts off the one before.
-export function caller(wait) {
+export function caller(wait, lang) {
   let lines = [], since = 0, last;
   return {
     say(text) { if (text && lines.at(-1) !== text) lines.push(text); },
     next(dt) {
       since += dt;
       if (!lines.length || since < wait) return null;
-      const text = lines.map(line => /[.!?:]$/.test(line) ? line : `${line}.`).join(' ');
+      const text = sentences(lines, lang);
       lines = []; since = 0;
       return last = text === last ? `${text}\u00a0` : text;      // the same words twice would not be read again
     },

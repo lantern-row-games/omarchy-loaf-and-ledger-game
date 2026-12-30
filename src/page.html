@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Loaf and Ledger</title>
-<meta name="description" content="A few words shown under the name in Game Vibes">
+<meta name="description" content="Chess, settled in person: bakers against bookkeepers">
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: var(--background); color: var(--foreground); font-family: ui-monospace, "JetBrainsMono Nerd Font", monospace; }
   canvas { display: block; }
@@ -17,15 +17,21 @@
   .screen p { margin: 8px 0; font-size: 18px; }
   .key { color: var(--accent); }
   .dim { color: color-mix(in srgb, var(--foreground) 55%, var(--background)); }
-  #hud { align-items: center; justify-content: flex-start; gap: 12px; font-size: 18px; } #hud > .dim { margin-left: auto; }
+  #score, #hud > .dim { display: none; }
+  #hud { align-items: center; justify-content: flex-start; gap: 12px; font-size: 18px; } #foe { margin-left: auto; }
   #hud > span, #tip { padding: 5px 12px; border-radius: 8px; background: color-mix(in srgb, var(--background) 86%, transparent); }
+  #turn { font-weight: 700; } #turn::before { content: ''; display: inline-block; width: 13px; height: 13px; margin-right: 9px; border-radius: 50%; border: 1px solid var(--foreground); background: var(--side); } #turn[data-side=""]::before { display: none; }
   #hud, #panel, #herald { visibility: hidden; } .playing #hud, .playing #panel, .playing #herald { visibility: visible; }
   #panel { position: fixed; inset: auto 20px 14px 20px; display: flex; align-items: center; gap: 10px; font-size: 16px; pointer-events: none; } #tip { margin-right: auto; } #tip:empty { visibility: hidden; } #panel button { pointer-events: auto; }
   #herald { position: fixed; left: 50%; top: 70px; transform: translate(-50%, -12px); padding: 9px 26px; border-radius: 10px; font-size: 24px; font-weight: 700; opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; background: color-mix(in srgb, var(--background) 92%, transparent); border: 2px solid var(--accent); } #herald.show { opacity: 1; transform: translate(-50%, 0); }
   button { font: inherit; font-size: 17px; padding: 9px 16px; border-radius: 10px; cursor: pointer; color: var(--foreground); background: color-mix(in srgb, var(--foreground) 10%, var(--background)); border: 1px solid color-mix(in srgb, var(--foreground) 30%, transparent); } button:disabled { opacity: .45; cursor: default; } button b { color: var(--accent); }
   .row { display: flex; gap: 10px; justify-content: center; margin: 13px 0; } .row .on { border-color: var(--accent); outline: 2px solid var(--accent); }
   [hidden] { display: none !important; }
-  #title h1 { margin-bottom: 6px; } #title p { margin: 5px 0; } #title .row { margin: 9px 0; }
+  #check { color: var(--red-text); font-weight: 700; } #clocks { font-variant-numeric: tabular-nums; }
+  #caption { position: fixed; left: 50%; bottom: 84px; max-width: 88vw; box-sizing: border-box; transform: translate(-50%, 14px); padding: 10px 30px; font-size: 22px; text-align: center; opacity: 0; transition: opacity .25s, transform .25s; pointer-events: none; background: color-mix(in srgb, var(--background) 93%, transparent); border: 1px solid var(--edge); outline: 1px solid var(--edge); outline-offset: 4px; border-radius: 3px; } #caption.show { opacity: 1; transform: translate(-50%, 0); }
+  #promote { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; gap: 10px; padding: 16px; border-radius: 14px; background: color-mix(in srgb, var(--background) 94%, transparent); border: 2px solid var(--accent); } #promote button { display: grid; justify-items: center; gap: 4px; } #promote .on { outline: 3px solid var(--bright); }
+  :not(.playing) > #caption, :not(.playing) > #promote { visibility: hidden; }
+  .rule { max-width: 720px; margin-inline: auto !important; }
   #help table { margin: 12px auto; border-spacing: 20px 6px; font-size: 18px; text-align: left; }
 </style>
 <!-- three.js 0.180 and its bloom passes, as one global THREE. Game Vibes keeps
@@ -34,21 +40,30 @@
 <script src="../three.min.js"></script>
 </head>
 <body>
-<div id="hud"><span id="score">0</span><span id="left"></span><span class="dim"><span data-say="best"></span> <span id="best">—</span></span></div>
+<div id="hud"><span id="turn"></span><span id="check" data-say="check" hidden></span><span id="lastmove" hidden></span><span id="clocks" hidden></span><span id="foe"></span><span id="score">0</span><span class="dim"><span data-say="best"></span> <span id="best">—</span></span></div>
 
 <div id="herald" aria-hidden="true"></div>
-<div id="panel"><span id="tip"></span></div>
+<div id="caption" aria-hidden="true"></div>
+<div id="promote" role="group" hidden></div>
+<div id="panel"><span id="tip"></span><button id="skip" data-say="skip" hidden></button><button id="hint" data-say="hint"></button><button id="undo" data-say="undo"></button></div>
 
 <div id="title" class="screen show"><div>
   <h1 data-say="title"></h1>
   <p data-say="goal"></p>
+  <div class="row" id="who"></div>
+  <div class="row" id="levels"></div>
+  <div class="row" id="sides"></div>
+  <div class="row" id="times"></div>
+  <p id="tally" class="dim"></p>
   <button id="begin" class="plain" data-say="begin"></button>
-  <p class="dim"><button id="to-options" class="plain" data-say="optionsKey"></button></p>
+  <button id="resume" class="plain" data-say="resume" hidden></button>
+  <p class="dim"><span data-say="keysTitle"></span> <button id="to-options" class="plain" data-say="optionsKey"></button></p>
 </div></div>
 
 <div id="paused" class="screen"><div>
   <h1 data-say="paused"></h1>
   <p><button id="go-on" class="plain" data-say="resumeKey"></button></p>
+  <p><button id="yield" class="plain" data-say="giveUp"></button></p>
   <p><button id="to-options-too" class="plain" data-say="optionsKey"></button></p>
   <p class="leave"><button id="leave" class="plain" data-say="leave"></button></p>
 </div></div>
@@ -64,12 +79,20 @@
   <h1 data-say="controls"></h1>
   <table>
     <tr><td class="key" data-say="arrows"></td><td data-say="kMove"></td></tr>
+    <tr><td class="key" data-say="space"></td><td data-say="kPlay"></td></tr>
     <tr><td class="key" data-say="mouse"></td><td data-say="kMouse"></td></tr>
+    <tr><td class="key">U</td><td data-say="kUndo"></td></tr>
+    <tr><td class="key">H</td><td data-say="kHint"></td></tr>
+    <tr><td class="key">X</td><td data-say="kBack"></td></tr>
+    <tr><td class="key" data-say="skipKeys"></td><td data-say="kSkip"></td></tr>
+    <tr><td class="key">I</td><td data-say="kInfo"></td></tr>
     <tr><td class="key">Esc / P</td><td data-say="kPause"></td></tr>
     <tr><td class="key">M</td><td data-say="kMute"></td></tr>
-    <tr><td class="key">I</td><td data-say="kInfo"></td></tr>
     <tr><td class="key">O</td><td data-say="kOptions"></td></tr>
   </table>
+  <p class="rule" data-say="rule1"></p>
+  <p class="rule" data-say="rule2"></p>
+  <p class="rule dim" data-say="credits"></p>
   <p class="dim" data-say="close"></p>
 </div></div>
 
@@ -94,9 +117,9 @@ const KEY_REPEAT = true;                  // true: a held move key repeats, for 
 const ACTIONS = {
   left: ['ArrowLeft', 'a'], right: ['ArrowRight', 'd'], up: ['ArrowUp', 'w'], down: ['ArrowDown', 's'],
   action: ['Space', 'Enter'], pause: ['Escape', 'p'], leave: ['q'], mute: ['m'], help: ['/', '?'], options: ['o'],
-  info: ['i'],
+  hint: ['h'], info: ['i'], undo: ['u'], cancel: ['x', 'Backspace'],
 };
-const PAD = { 8: '?' };      // what a gamepad's other buttons press
+const PAD = { 1: 'x', 2: 'h', 3: 'u', 6: 'i', 8: '?' };      // what a gamepad's other buttons press
 
 // @include shared/kit.js
 // @include words.js
@@ -105,7 +128,15 @@ const PAD = { 8: '?' };      // what a gamepad's other buttons press
 // @include shared/base.js
 // @include shared/aid.js
 // @include rules.js
+// @include mind.js
+// @include match.js
+// @include walk.js
+// @include poses.js
+// @include scenes.js
 // @include shared/effects.js
+// @include table.js
+// @include cast.js
+// @include stage.js
 // @include game.js
 // @include shared/loop.js
 </script>
