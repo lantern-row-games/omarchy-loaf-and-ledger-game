@@ -1,0 +1,60 @@
+// Mutation testing: changes the rules in thousands of small ways and expects the tests to notice every one.
+// StrykerJS works out the changes. They are tried here rather than by its own runner, because the copy of the
+// code it runs is about ten times slower, and it counts a change that makes the tests run out of time as
+// noticed even when no test failed. Here only a change that never ends runs out of time.
+//   node scripts/mutation.mjs <folder with Stryker installed> [jobs]
+// "mutation" in package.json says which tests go with which file; the first run is with nothing changed.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
+
+const [deps, jobs = Math.max(2, Math.floor(os.availableParallelism() / 2))] = process.argv.slice(2), project = path.join(import.meta.dirname, '..');
+const { Instrumenter } = await import(pathToFileURL(path.join(deps, 'node_modules/@stryker-mutator/instrumenter/dist/src/index.js')));
+os.setPriority(19);                                       // whatever else the computer is doing goes first
+const quiet = () => {}, logger = { trace: quiet, debug: quiet, info: quiet, warn: console.warn, error: console.error, fatal: console.error, isTraceEnabled: quiet, isDebugEnabled: quiet, isInfoEnabled: quiet };
+const plan = JSON.parse(fs.readFileSync(path.join(project, 'package.json'), 'utf8')).mutation, queue = [], count = { failed: 0, endless: 0, unnoticed: 0, ignored: 0 };
+
+function change(source, { start, end }, text) {
+  const lines = source.split('\n'), at = ({ line, column }) => lines.slice(0, line).reduce((sum, l) => sum + l.length + 1, 0) + column;
+  return [source.slice(0, at(start)) + text + source.slice(at(end)), source.slice(at(start), at(end))];
+}
+// Runs the tests in a folder: failed, unnoticed (they pass), or endless.
+const run = (cwd, tests, limit) => new Promise(done => {
+  const child = spawn(process.execPath, ['--test', '--test-isolation=none', ...tests], { cwd, stdio: 'ignore', detached: true });
+  const stop = () => { try { process.kill(-child.pid, 'SIGKILL'); } catch {} }, timer = setTimeout(() => { stop(); done('endless'); }, limit);
+  child.on('exit', code => { clearTimeout(timer); done(code === 0 ? 'unnoticed' : 'failed'); });
+});
+function copy() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mutation-'));
+  for (const name of ['src', 'test', 'testlib', 'package.json']) fs.cpSync(path.join(project, name), path.join(dir, name), { recursive: true });
+  return dir;
+}
+
+const clean = copy();
+for (const [file, tests] of Object.entries(plan)) {
+  const source = fs.readFileSync(path.join(project, file), 'utf8'), began = performance.now();
+  if (await run(clean, tests, 120000) !== 'unnoticed') { console.error(`${file}: the tests fail with nothing changed`); process.exit(1); }
+  const limit = 4000 + 5 * (performance.now() - began);
+  const { mutants } = await new Instrumenter(logger).instrument([{ name: path.join(project, file), content: source, mutate: true }], { plugins: null, excludedMutations: [], ignorers: [], noHeader: true });
+  for (const m of mutants) if (m.status === 'Ignored') count.ignored++; else queue.push({ file, source, tests, limit, m });
+}
+fs.rmSync(clean, { recursive: true });
+const total = queue.length; console.log(`${total} changes to try, ${jobs} at a time`);
+queue.reverse();
+await Promise.all(Array.from({ length: Number(jobs) }, async () => {
+  const dir = copy();
+  for (let next; (next = queue.pop());) {
+    const { file, source, tests, limit, m } = next, target = path.join(dir, file), [changed, was] = change(source, m.location, m.replacement);
+    fs.writeFileSync(target, changed);
+    const result = await run(dir, tests, limit);
+    fs.writeFileSync(target, source);
+    count[result]++;
+    if (result === 'unnoticed') console.log(`Unnoticed ${file}:${m.location.start.line + 1}:${m.location.start.column + 1} ${m.mutatorName}: ${was} -> ${m.replacement}`.replace(/\s+/g, ' ').slice(0, 300));
+    if (process.stdout.isTTY) process.stdout.write(`\r${total - queue.length}/${total} `);
+  }
+  fs.rmSync(dir, { recursive: true });
+}));
+console.log(`Of ${total} changes, ${count.failed} fail the tests, ${count.endless} never end, ${count.unnoticed} went unnoticed; ${count.ignored} left out on purpose`);
+process.exit(count.unnoticed ? 1 : 0);

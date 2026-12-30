@@ -1,0 +1,33 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Unit tests, 100% coverage
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Unit tests, and index.html matches src
+        run: npm test
+      - name: Coverage must stay at 100% (lines, branches, functions)
+        run: npm run coverage
+
+  mutation:
+    name: Mutation score must stay at 100%
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Mutation tests (StrykerJS in a throwaway folder)
+        run: npm run mutation

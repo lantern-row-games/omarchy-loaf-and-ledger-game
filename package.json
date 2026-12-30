@@ -1,0 +1,23 @@
+{
+  "name": "omarchy-loaf-and-ledger-game",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "license": "WTFPL",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node scripts/build.mjs --check && node --test",
+    "coverage": "node --test --experimental-test-coverage --test-coverage-include=src/rules.js --test-coverage-include=src/shared/kit.js --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100",
+    "mutation": "bash scripts/mutation.sh",
+    "check": "npm test && npm run coverage && npm run mutation",
+    "browser": "bash scripts/browser.sh"
+  },
+  "mutation": {
+    "src/rules.js": [
+      "test/rules.test.js"
+    ],
+    "src/shared/kit.js": [
+      "test/kit.test.js"
+    ]
+  }
+}

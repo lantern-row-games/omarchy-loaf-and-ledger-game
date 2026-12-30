@@ -1,0 +1,1 @@
+window.T = { tick(n) { for (let i = 0; i < n && state === 'playing'; i++) update(1 / 120); }, get g() { return g; }, get state() { return state; }, busy: false, mine: () => true, go, show, calm, name: NAME };
