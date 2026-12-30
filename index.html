@@ -1762,7 +1762,7 @@ function buildStage() {
   const take = new THREE.ShapeGeometry(marksShapes), ring = new THREE.RingGeometry(0.4, 0.49, 4, 1, Math.PI / 4).scale(1.38, 1.38, 1);
   const vivid = c => mix(c, DARK ? '#ffffff' : '#000000', 0.12);
   marks = { last: [0, 1].map(() => flat(square, PALETTE.yellow, 0.004, 0.36)), dots: Array.from({ length: 28 }, () => flat(new THREE.CircleGeometry(0.16, 24), vivid(PALETTE.green), 0.012, 0.95)), takes: Array.from({ length: 16 }, () => flat(take, vivid(PALETTE.red), 0.012, 1)), chosen: flat(square, PALETTE.accent, 0.006, 0.5), check: flat(square, PALETTE.red, 0.005, 0.62), hint: [0, 1].map(() => flat(ring, vivid(PALETTE.magenta), 0.014, 1)), cursor: flat(ring, vivid(PALETTE.accent), 0.016, 1) };
-  // What each person stands on: pale and round for the Loaf, dark and square for the Ledger.
+  // What each person stands on, except in a fight: pale and round for the Loaf, dark and square for the Ledger.
   signs = { stands: [0, 1].map(side => { const m = new THREE.InstancedMesh(side ? new THREE.BoxGeometry(0.78, 0.035, 0.78) : new THREE.CylinderGeometry(0.42, 0.44, 0.035, 32), matte(side ? mix(SOOT, '#000000', 0.25) : SUGAR, 0.5), 20), rim = new THREE.InstancedMesh(side ? new THREE.BoxGeometry(0.84, 0.02, 0.84) : new THREE.CylinderGeometry(0.46, 0.47, 0.02, 32), matte(side ? PAPER : CRUST, 0.5), 20); for (const o of [m, rim]) { o.frustumCulled = false; o.receiveShadow = true; board.add(o); } return [m, rim]; }), art: [0, 1].map(side => [0, 1, 2, 3, 4, 5, 6].map(kind => kind && new THREE.SpriteMaterial({ map: canvasTexture(128, (x, s) => emblem(x, s, kind, side)), depthTest: false, transparent: true }))) };
   buildDust(board);
 }
@@ -1837,7 +1837,7 @@ function lookAt(x, z, heading) {
 const _home = { at: new THREE.Vector3(), look: new THREE.Vector3(0, 0, 0.1) }, _near = { at: new THREE.Vector3(), look: new THREE.Vector3() }, _lookNow = new THREE.Vector3();
 function resized() { fitCamera(11.6, 9.9, { tilt: 0.93, target: [0, 0, 0.1], margin: 0.93 }); _home.at.copy(camera.position); view.k = 0; fitPixels(); shadows(true); }
 function drawCamera(dt) {
-  view.k = calm() ? 0 : damp(view.k, view.to ? 1 : 0, view.to ? 3.2 : 4, dt); if (!view.to && view.k < 0.002) view.k = 0; if (view.to) { const { x, z, turn } = view.to, far = 5.4 * Math.max(1, 1.25 / camera.aspect); _near.look.set(x, 0.62, z); board.localToWorld(_near.look); _near.at.set(x + Math.sin(turn) * far * 0.82, far * 0.66, z + Math.cos(turn) * far * 0.82); board.localToWorld(_near.at); }
+  view.k = calm() ? 0 : damp(view.k, view.to ? 1 : 0, view.to ? 3.2 : 4, dt); if (!view.to && view.k < 0.002) view.k = 0; if (view.to) { const { x, z, turn } = view.to, far = 5 * Math.max(1, 1.25 / camera.aspect); _near.look.set(x, 0.62, z); board.localToWorld(_near.look); _near.at.set(x + Math.sin(turn) * far * 0.82, far * 0.66, z + Math.cos(turn) * far * 0.82); board.localToWorld(_near.at); }
   const k = view.k * view.k * (3 - 2 * view.k); camera.position.lerpVectors(_home.at, _near.at, k); _lookNow.lerpVectors(_home.look, _near.look, k); camera.lookAt(_lookNow);
 }
 
@@ -1872,7 +1872,7 @@ function drawStage(dt) {
     let at = a.at; if (!busy) at = a.at = settled(a); at = { ...at }; const inFight = fight && (a === fight.a || a === fight.v);
     if (!inFight && at.gait === 0 && !finished) idling(a, at); if (!inFight) { a.sx = damp(a.sx ?? 0, a.aside[0], 9, dt); a.sz = damp(a.sz ?? 0, a.aside[1], 9, dt); a.low = damp(a.low ?? 0, a.duck, 9, dt); at.x += a.sx; at.z += a.sz; at.tall *= 1 - 0.62 * a.low; if (fight) { const dx = fight.a.at.x - at.x, dz = fight.a.at.z - at.z, want = ((Math.atan2(dx, dz) / RAD - at.yaw) % 360 + 540) % 360 - 180; at.hy = clamp(want, -70, 70); } }
     if (a.sq === sel && !busy) { at.y += calm() ? 0.12 : 0.1 + 0.05 * Math.sin(stageTime * 5); at.tp -= 6; }
-    pose(a, at); a.sign.visible = opt.signs === 1 && at.show > 0; a.sign.position.y = a.tall + 0.35; if (at.show && at.y > -0.3 && !(inFight && a === fight.v && at.y > 0.6)) { const m = n[a.side]++; for (const [i, o] of signs.stands[a.side].entries()) o.setMatrixAt(m, _ms.makeTranslation(at.x, i ? 0.012 : 0.02, at.z)); }
+    pose(a, at); a.sign.visible = opt.signs === 1 && at.show > 0; a.sign.position.y = a.tall + 0.35; if (at.show && at.y > -0.3 && !inFight) { const m = n[a.side]++; for (const [i, o] of signs.stands[a.side].entries()) o.setMatrixAt(m, _ms.makeTranslation(at.x, i ? 0.012 : 0.02, at.z)); }
   }
   for (const [side, pair] of signs.stands.entries()) for (const o of pair) { o.count = n[side]; o.instanceMatrix.needsUpdate = true; }
   drawCamera(dt); return drawDust(dt) || busy;
@@ -1966,7 +1966,7 @@ function draw(dt) {
   const lay = (m, s) => { m.visible = s !== null && s !== undefined; if (m.visible) { m.position.x = X(s); m.position.z = Z(s); } }, last = g.list.at(-1), lands = idle ? [...new Set(open().map(m => m >> 6 & 63))] : [], quiet = lands.filter(s => !g.p.b[s] && !(s === g.p.ep && (g.p.b[sel] & 7) === 1)), takes = lands.filter(s => !quiet.includes(s)), king = idle && inCheck() ? [...g.p.b].indexOf(6 | (g.p.white ? 8 : 0)) : null;
   marks.last.forEach((m, i) => lay(m, last === undefined || scenes.length ? null : i ? last >> 6 & 63 : last & 63)); marks.dots.forEach((m, i) => lay(m, quiet[i])); marks.takes.forEach((m, i) => lay(m, takes[i])); lay(marks.chosen, idle ? sel : null); lay(marks.check, king); lay(marks.cursor, idle ? at : null); marks.hint.forEach((m, i) => lay(m, hint === null || !idle ? null : i ? hint >> 6 & 63 : hint & 63));
   for (const m of labels) { m.visible = opt.letters === 1; m.rotation.z = flipped() ? Math.PI : 0; } document.body.classList.toggle('playing', playing); if (heraldTimer > 0 && (heraldTimer -= dt) <= 0) $('herald').classList.remove('show');
-  const text = say(g.two ? 'turnOf' : mine() ? 'yourTurn' : 'thinks', { who: SIDES[sideNow()] }); if (!scenes.length) put_('turn', text); if (!playing) heard = ''; else if (heard !== text && !scenes.length) { heard = text; tell(text); } $('turn').dataset.side = sideNow(); $('check').hidden = !inCheck(); $('lastmove').hidden = last === undefined; if (last !== undefined) put_('lastmove', `${square(last & 63)}–${square(last >> 6 & 63)}`);
+  const text = say(g.two ? 'turnOf' : mine() ? 'yourTurn' : 'thinks', { who: SIDES[sideNow()] }); if (!scenes.length) put_('turn', text); if (!playing) heard = ''; else if (heard !== text && !scenes.length) { heard = text; tell(text); } if (!scenes.length) { $('turn').dataset.side = sideNow(); $('check').hidden = !inCheck(); } $('lastmove').hidden = last === undefined; if (last !== undefined) put_('lastmove', `${square(last & 63)}–${square(last >> 6 & 63)}`);
   $('clocks').hidden = !g.clock; if (g.clock) put_('clocks', `${SIDES[0]} ${clockText(0)} · ${SIDES[1]} ${clockText(1)}`); put_('foe', g.two ? say('twoPlayers') : LEVEL_NAMES[g.level]); put_('tip', !idle ? '' : promo ? say('promote') : sel !== null ? say('tipLand') : say(inCheck() ? 'tipCheck' : 'tipPiece'));
   const reads = [g.list.length, sel, at, idle].join(); if (reads !== told) { told = reads; readOut(idle); }
 }
