@@ -2,7 +2,8 @@
 // StrykerJS works out the changes. They are tried here rather than by its own runner, because the copy of the
 // code it runs is about ten times slower, and it counts a change that makes the tests run out of time as
 // noticed even when no test failed. Here only a change that never ends runs out of time.
-//   node scripts/mutation.mjs <folder with Stryker installed> [jobs]
+//   node scripts/mutation.mjs <folder with Stryker installed> [jobs] [files...]
+// The tests of a file run one after the other, in the order given, until one notices: put the quick ones first.
 // "mutation" in package.json says which tests go with which file; the first run is with nothing changed.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -10,7 +11,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 
-const [deps, jobs = Math.max(2, Math.floor(os.availableParallelism() / 2))] = process.argv.slice(2), project = path.join(import.meta.dirname, '..');
+const [deps, jobs = Math.max(2, Math.floor(os.availableParallelism() / 2)), ...only] = process.argv.slice(2), project = path.join(import.meta.dirname, '..');
 const { Instrumenter } = await import(pathToFileURL(path.join(deps, 'node_modules/@stryker-mutator/instrumenter/dist/src/index.js')));
 os.setPriority(19);                                       // whatever else the computer is doing goes first
 const quiet = () => {}, logger = { trace: quiet, debug: quiet, info: quiet, warn: console.warn, error: console.error, fatal: console.error, isTraceEnabled: quiet, isDebugEnabled: quiet, isInfoEnabled: quiet };
@@ -21,10 +22,12 @@ function change(source, { start, end }, text) {
   return [source.slice(0, at(start)) + text + source.slice(at(end)), source.slice(at(start), at(end))];
 }
 // Runs the tests in a folder: failed, unnoticed (they pass), or endless.
+const running = new Set();
+for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => { for (const child of running) try { process.kill(-child.pid, 'SIGKILL'); } catch {} process.exit(130); });   // a change may never end by itself
 const run = (cwd, tests, limit) => new Promise(done => {
-  const child = spawn(process.execPath, ['--test', '--test-isolation=none', ...tests], { cwd, stdio: 'ignore', detached: true });
+  const child = spawn(process.execPath, ['--test', '--test-isolation=none', ...tests], { cwd, stdio: 'ignore', detached: true }); running.add(child);
   const stop = () => { try { process.kill(-child.pid, 'SIGKILL'); } catch {} }, timer = setTimeout(() => { stop(); done('endless'); }, limit);
-  child.on('exit', code => { clearTimeout(timer); done(code === 0 ? 'unnoticed' : 'failed'); });
+  child.on('exit', code => { clearTimeout(timer); running.delete(child); done(code === 0 ? 'unnoticed' : 'failed'); });
 });
 function copy() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mutation-'));
@@ -34,11 +37,14 @@ function copy() {
 
 const clean = copy();
 for (const [file, tests] of Object.entries(plan)) {
-  const source = fs.readFileSync(path.join(project, file), 'utf8'), began = performance.now();
-  if (await run(clean, tests, 120000) !== 'unnoticed') { console.error(`${file}: the tests fail with nothing changed`); process.exit(1); }
-  const limit = 4000 + 5 * (performance.now() - began);
+  const source = fs.readFileSync(path.join(project, file), 'utf8'), limits = [];
+  if (only.length && !only.includes(file)) continue;
+  for (const test of tests) {
+    const began = performance.now(); if (await run(clean, [test], 120000) !== 'unnoticed') { console.error(`${file}: ${test} fails with nothing changed`); process.exit(1); }
+    limits.push(4000 + 5 * (performance.now() - began));
+  }
   const { mutants } = await new Instrumenter(logger).instrument([{ name: path.join(project, file), content: source, mutate: true }], { plugins: null, excludedMutations: [], ignorers: [], noHeader: true });
-  for (const m of mutants) if (m.status === 'Ignored') count.ignored++; else queue.push({ file, source, tests, limit, m });
+  for (const m of mutants) if (m.status === 'Ignored') count.ignored++; else queue.push({ file, source, tests, limits, m });
 }
 fs.rmSync(clean, { recursive: true });
 const total = queue.length; console.log(`${total} changes to try, ${jobs} at a time`);
@@ -46,9 +52,9 @@ queue.reverse();
 await Promise.all(Array.from({ length: Number(jobs) }, async () => {
   const dir = copy();
   for (let next; (next = queue.pop());) {
-    const { file, source, tests, limit, m } = next, target = path.join(dir, file), [changed, was] = change(source, m.location, m.replacement);
+    const { file, source, tests, limits, m } = next, target = path.join(dir, file), [changed, was] = change(source, m.location, m.replacement);
     fs.writeFileSync(target, changed);
-    const result = await run(dir, tests, limit);
+    let result = 'unnoticed'; for (let k = 0; k < tests.length && result === 'unnoticed'; k++) result = await run(dir, [tests[k]], limits[k]);
     fs.writeFileSync(target, source);
     count[result]++;
     if (result === 'unnoticed') console.log(`Unnoticed ${file}:${m.location.start.line + 1}:${m.location.start.column + 1} ${m.mutatorName}: ${was} -> ${m.replacement}`.replace(/\s+/g, ' ').slice(0, 300));

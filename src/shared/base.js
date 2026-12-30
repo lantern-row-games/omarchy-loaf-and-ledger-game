@@ -137,12 +137,17 @@ addEventListener('click', () => _unlockSound());
 addEventListener('keyup', event => _held.delete(event.code));
 addEventListener('blur', () => _held.clear());
 
-// A gamepad presses the keys PAD gives for its buttons, and the arrows for its stick.
-let _padHeld = new Set();
+// A gamepad presses the keys PAD gives for its buttons, and the arrows for its stick. On the screens around the
+// game it goes from button to button instead: see _menu in aid.js. What is held as one gives way to the other
+// counts as held, not as pressed: the A that starts a round is not its first move.
+let _padHeld = new Set(), _padMenu = true;
 function _readPad() {
   let pads = []; try { pads = [...navigator.getGamepads()]; } catch {}
-  const now = padKeys(pads, { 0: 'Space', 9: 'Escape', 12: 'ArrowUp', 13: 'ArrowDown', 14: 'ArrowLeft', 15: 'ArrowRight', ...PAD });
-  for (const key of now) { if (!_padHeld.has(key)) { _pressed.add(key); _stepPressed.add(key); } _held.set(`pad ${key}`, key); }
+  const menu = state !== 'playing', fixed = { 9: 'Escape', 12: 'ArrowUp', 13: 'ArrowDown', 14: 'ArrowLeft', 15: 'ArrowRight' };
+  const now = padKeys(pads, menu ? { ...PAD, ...fixed, 0: 'press', 1: 'back' } : { 0: 'Space', ...fixed, ...PAD }), fresh = menu === _padMenu ? [...now].filter(key => !_padHeld.has(key)) : [];
+  _padMenu = menu;
+  if (menu) fresh.forEach(_menu); else for (const key of fresh) { _pressed.add(key); _stepPressed.add(key); }
+  for (const key of now) _held.set(`pad ${key}`, key);
   for (const key of _padHeld) if (!now.has(key)) _held.delete(`pad ${key}`);
   _padHeld = now;
 }

@@ -46,7 +46,9 @@ function _frame(dt) {
 
   if (wasPressed('mute')) { _muted = !_muted; saved.set('muted', _muted); }
   if (state === 'help') {
-    if (_pressed.size || wasClicked(0)) show(_helpFrom);
+    const way = (_pressed.has('ArrowDown') ? 1 : 0) - (_pressed.has('ArrowUp') ? 1 : 0);
+    if (way && $('help').scrollHeight > $('help').clientHeight + 1) $('help').scrollBy(0, way * 100);       // more than fits: these keys read on
+    else if (_pressed.size || wasClicked(0)) show(_helpFrom);
   } else if (state === 'options') {
     if (wasPressed('pause') || wasPressed('options')) closeOptions();
   } else if (wasPressed('options') && state !== 'playing') {

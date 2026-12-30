@@ -31,6 +31,7 @@
   #caption { position: fixed; left: 50%; bottom: 84px; max-width: 88vw; box-sizing: border-box; transform: translate(-50%, 14px); padding: 10px 30px; font-size: 22px; text-align: center; opacity: 0; transition: opacity .25s, transform .25s; pointer-events: none; background: color-mix(in srgb, var(--background) 93%, transparent); border: 1px solid var(--edge); outline: 1px solid var(--edge); outline-offset: 4px; border-radius: 3px; } #caption.show { opacity: 1; transform: translate(-50%, 0); }
   #promote { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; gap: 10px; padding: 16px; border-radius: 14px; background: color-mix(in srgb, var(--background) 94%, transparent); border: 2px solid var(--accent); } #promote button { display: grid; justify-items: center; gap: 4px; } #promote .on { outline: 3px solid var(--bright); }
   :not(.playing) > #caption, :not(.playing) > #promote { visibility: hidden; }
+  @media (max-height: 420px) { #hud { inset: 6px 10px auto 10px; font-size: 13px; gap: 6px; } #hud > span, #tip { padding: 3px 8px; } #panel { inset: auto 10px 5px 10px; font-size: 13px; } #herald { top: 40px; font-size: 17px; } #caption { bottom: 46px; font-size: 15px; padding: 5px 18px; } #promote { padding: 8px; gap: 6px; } }
   .rule { max-width: 720px; margin-inline: auto !important; }
   #help table { margin: 12px auto; border-spacing: 20px 6px; font-size: 18px; text-align: left; }
 </style>

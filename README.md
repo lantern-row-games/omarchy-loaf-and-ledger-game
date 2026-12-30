@@ -36,7 +36,7 @@ It then appears in Game Vibes as **Loaf and Ledger**. To remove it: `omarchy gam
 | Esc or P | Pause, resume, or go back to the list |
 | M | Sound on or off |
 
-With a gamepad, the stick or the cross stands for the arrows. A picks and moves, B lets go, X suggests, Y takes back, the left trigger reads out, Start pauses.
+With a gamepad, the stick or the cross stands for the arrows. A picks and moves, B lets go, X suggests, Y takes back, the left trigger reads out, Start pauses. On the title, pause, end and options screens the stick or the cross goes from button to button, A presses and B goes back.
 
 One HTML file drawn with three.js, with nothing to download. It follows your Omarchy theme.
 

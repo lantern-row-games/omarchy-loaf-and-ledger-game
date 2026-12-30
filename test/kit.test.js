@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { blend, caller, contrast, listed, logbook, pacer, padKeys, pickLanguage, readable, sentences, speaker } from '../src/shared/kit.js';
+import { blend, caller, contrast, listed, logbook, pacer, padKeys, pickLanguage, readable, sentences, speaker, toward } from '../src/shared/kit.js';
 
 const WORDS = { en: { hi: 'Hi {who}', n: { one: '{n} tile', other: '{n} tiles' }, only: 'Only here {Space}' }, pt: { hi: 'Olá {who}', n: { one: '{n} pedra', other: '{n} pedras' } } };
 
@@ -118,4 +118,14 @@ test('a gamepad stands for keys', () => {
   assert.deepEqual(keys(pad([1], -0.6, 0.6)), ['x', 'ArrowLeft', 'ArrowDown']);
   assert.deepEqual(keys(pad([], 0.6, -0.6)), ['ArrowRight', 'ArrowUp']);
   assert.deepEqual([keys(pad([], 0.5, 0.5)), keys(pad([], -0.5, -0.5)), keys()], [[], [], []]);
+});
+test('the stick goes from button to button on a screen', () => {
+  // two rows of three and a wide one below: 0 1 2 / 3 4 5 / 6
+  const spots = [[10, 0], [20, 4], [30, 0], [12, 30], [22, 30], [32, 30], [18, 60]].map(([x, y]) => ({ x, y })), go = way => spots.map((_, at) => toward(spots, at, way));
+  assert.deepEqual(go('ArrowRight'), [1, 2, 3, 4, 5, 6, 0]);
+  assert.deepEqual(go('ArrowLeft'), [6, 0, 1, 2, 3, 4, 5]);
+  assert.deepEqual(go('ArrowDown'), [3, 4, 5, 6, 6, 6, 1]);
+  assert.deepEqual(go('ArrowUp'), [6, 6, 6, 0, 1, 2, 4]);
+  assert.deepEqual(['ArrowDown', 'ArrowUp'].map(way => toward(spots.slice(0, 3), 1, way)), [1, 1]);     // only one row
+  assert.equal(toward(spots, -1, 'ArrowLeft'), 0);
 });

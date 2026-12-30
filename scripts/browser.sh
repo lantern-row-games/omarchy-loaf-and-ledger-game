@@ -9,7 +9,7 @@ name=$(basename "$PWD"); work=$(mktemp -d); page="file://$PWD/scratch.html#flat"
 node scripts/build.mjs --scratch
 p() { (cd "$work" && playwright-cli -s="$name-test" "$@"); }
 trap 'p close >/dev/null 2>&1 || true; rm -rf "$work" scratch.html' EXIT
-p open "$page" >/dev/null; p resize 480 320 >/dev/null
+p open "$page" >/dev/null; p resize 640 360 >/dev/null
 status=0
 for script in ${@:-test-browser/*.js}; do for (( turn = $(grep -oP 'repeat \K[0-9]+' "$script" || echo 1); turn > 0; turn-- )); do
   result=$(p eval "$(cat "$script")" | sed -n 2p | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const r=JSON.parse(JSON.parse(s));console.log(r.ok?"ok  ":"FAIL",JSON.stringify(r))}catch{console.log("FAIL no answer:",s)}})') || true

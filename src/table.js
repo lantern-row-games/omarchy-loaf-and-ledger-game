@@ -46,7 +46,9 @@ const LEVELS = ['gentle', 'even', 'hard', 'master'], LEVEL_NAMES = LEVELS.map(l 
 // Choices on the title screen, remembered for next time.
 const opt = { two: 0, level: 0, side: 0, clock: 0, signs: 0, letters: 1, fights: null, ...saved.get('options', {}) }, tally = saved.get('tally', {}); let fresh = false;
 function goodRow(id, names, at, act) { while ($(id).children.length < names.length) $(id).append(document.createElement('button')); names.forEach((name, n) => { const b = $(id).children[n]; b.textContent = name; b.classList.toggle('on', n === at); b.setAttribute('aria-pressed', n === at); b.onclick = () => act(n); }); }
-function choose(key, value) { opt[key] = value; saved.set('options', opt); fresh = true; reset(); sound(420 + value * 90, 0.07, 'triangle', 480 + value * 90, 0.12); }
+function choose(key, value) { opt[key] = value; saved.set('options', opt); fresh = true; reset(); urge(chosen(key)); sound(420 + value * 90, 0.07, 'triangle', 480 + value * 90, 0.12); }
+// What a choice on the title is and means, for a screen reader: the buttons don't say it when a key was used.
+const chosen = key => sentences([$({ two: 'who', level: 'levels', side: 'sides', clock: 'times' }[key]).querySelector('.on').textContent, key === 'clock' ? '' : $('tally').textContent], LANG);
 function showChoices(waitingGame) {
   goodRow('who', [say('solo'), say('pair')], opt.two, n => choose('two', n)); goodRow('levels', LEVEL_NAMES, opt.level, n => choose('level', n)); goodRow('sides', SIDES.map((who, n) => say(n ? 'goesSecond' : 'goesFirst', { who })), opt.side, n => choose('side', n)); showExtra();
   $('levels').hidden = $('sides').hidden = !!opt.two; $('resume').hidden = !waitingGame; $('begin').hidden = !!waitingGame; const t = tally[tallyKey()]; $('tally').textContent = opt.two ? say('sharedSays') : t ? say(t[2] ? 'tallyDrawn' : 'tally', { won: t[0], lost: t[1], drew: t[2] ?? 0 }) : say(`${LEVELS[opt.level]}Says`);

@@ -14,7 +14,7 @@ async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); for (let i
     if (id === 'options') $('to-options').click(); else T.show(id); await wait(30); const box = document.querySelector(`#${id} > div`), text = box.textContent;
     if (!box.offsetParent && !box.getClientRects().length) errs.push(`${id} doesn't show`);
     for (const e of [box, ...box.querySelectorAll('button, p, h1, td, .row > span')]) if (e.getClientRects().length && e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).display !== 'inline') errs.push(`${id}: "${short(e)}" is cut off`);
-    const r = box.getBoundingClientRect(); if (r.left < 0 || r.right > innerWidth) errs.push(`${id} is wider than the window`);
+    const r = box.getBoundingClientRect(); if (r.top < 0 || (['title', 'paused', 'over'].includes(id) && r.bottom > innerHeight)) errs.push(`${id} is ${Math.round(r.height)} high, more than the window`); if (r.left < 0 || r.right > innerWidth) errs.push(`${id} is wider than the window`);
     if (now === 'zh') for (const e of box.querySelectorAll('h1, button, td.key, .row > span')) if (e.getClientRects().length && [...e.textContent.trim()].length <= 8 && lines(e) > 1) errs.push(`${id}: "${short(e)}" is squeezed onto ${lines(e)} lines`);
     if (/\{|undefined|NaN/.test(text)) errs.push(`${id}: ${text.match(/.{0,20}(\{|undefined|NaN).{0,20}/)[0]}`);
     if (id === 'options' && ![...box.querySelectorAll('button')].some(b => b.textContent === '简体中文' && b.lang === 'zh-CN')) errs.push('Chinese is not among the languages');
