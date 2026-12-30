@@ -1541,8 +1541,8 @@ function resign() { show('playing'); hush(); scenes = []; layout(); const loser 
 // The Loaf is made of round shapes and pale colours, the Ledger of boxes and points and dark ones, so that the two can be
 // told apart without any colour at all. Everyone faces +z and stands on y = 0. One square is 1.
 const CREAM = mix(mix(PALETTE.yellow, '#ffffff', 0.82), PALETTE.orange, 0.06), CRUST = mix(mix(PALETTE.orange, PALETTE.yellow, 0.45), '#7a4a1e', 0.35), JAM = mix(PALETTE.red, '#8a1030', 0.25), SUGAR = mix(PALETTE.yellow, '#ffffff', 0.93);
-const SOOT = mix(mix(PALETTE.blue, '#10121c', 0.78), PALETTE.magenta, 0.06), SLATE = mix(mix(PALETTE.blue, '#262b3c', 0.7), PALETTE.magenta, 0.1), PAPER = mix(PALETTE.cyan, '#e8edf0', 0.8), STEEL = mix(PALETTE.cyan, '#5d6a78', 0.55), WAX = mix(PALETTE.magenta, '#5a1f6a', 0.2), GILT = mix(PALETTE.yellow, '#d9a020', 0.4);
-const SKIN = ['#f0c8a4', '#8d5a3a', '#d9a077', '#5f3b28', '#e6b48e', '#b57a50', '#f3d3b8'].map(c => new THREE.Color(c)), BLACK = new THREE.Color('#17151a'), WHITE = new THREE.Color('#fbf8f2'), EMBER = mix(PALETTE.orange, '#ff7a1a', 0.5);
+const SOOT = mix(mix(PALETTE.blue, '#10121c', 0.78), PALETTE.magenta, 0.06), SLATE = mix(mix(PALETTE.blue, '#1d2233', 0.8), PALETTE.magenta, 0.1), PAPER = mix(PALETTE.cyan, '#e8edf0', 0.8), STEEL = mix(PALETTE.cyan, '#5d6a78', 0.55), WAX = mix(PALETTE.magenta, '#5a1f6a', 0.2), GILT = mix(PALETTE.yellow, '#d9a020', 0.4);
+const SKIN = ['#f0c8a4', '#8d5a3a', '#d9a077', '#855638', '#e6b48e', '#b57a50', '#f3d3b8'].map(c => new THREE.Color(c)), HAIR = new THREE.Color('#3b2419'), BLACK = new THREE.Color('#17151a'), WHITE = new THREE.Color('#fbf8f2'), EMBER = mix(PALETTE.orange, '#ff7a1a', 0.5);
 const ball = (r, sx = 1, sy = 1, sz = 1) => new THREE.SphereGeometry(r, 16, 11).scale(sx, sy, sz), slab = (x, y, z) => new THREE.BoxGeometry(x, y, z), tube = (a, b, h, n = 14) => new THREE.CylinderGeometry(a, b, h, n), pill = (r, h) => new THREE.CapsuleGeometry(r, h, 4, 10), hoopOf = (r, t, n = 22) => new THREE.TorusGeometry(r, t, 8, n), spike = (r, h, n = 4) => new THREE.ConeGeometry(r, h, n);
 const turned = (points, n = 22) => new THREE.LatheGeometry(points.map(([x, y]) => new THREE.Vector2(x, y)), n);
 const BODY = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78 }), RAD = Math.PI / 180;
@@ -1571,7 +1571,7 @@ function planOf(kind, side) {
     }
   };
   const legs = (x, y, long, thick, color, tip) => limb('leg', 'shin', '', x, y, long, thick, color, tip, true), arms = (x, y, long, thick, color, tip = skin) => { limb('arm', 'fore', '', x, y, long, thick, color, tip, false); set('tool', 0, -long / 2 - thick * 0.3, thick * 0.6); };
-  const face = (r, { brow = dark, nose = 1, x = 0.4, y = 0.12, z = 0.86, size = 0.2, stern = loaf ? -8 : 16 } = {}) => {
+  const face = (r, { brow = loaf ? HAIR : dark, nose = 1, x = 0.4, y = 0.12, z = 0.86, size = 0.2, stern = loaf ? -8 : 16 } = {}) => {
     const h = on('head'), c = r; for (const s of [-1, 1]) { h.add(ball(r * size * 1.25, 1, 1.15, 0.6), WHITE, s * x * r, c + y * r, z * r); h.add(ball(r * size * 0.72, 1, 1.1, 0.7), BLACK, s * x * r * 0.95, c + y * r, z * r + r * size * 0.62); h.add(slab(r * 0.46, r * 0.12, r * 0.14), brow, s * x * r, c + (y + 0.42) * r, z * r * 0.98, 0, 0, s * stern); }
     if (nose) h.add(loaf ? ball(r * 0.23 * nose, 1, 0.95, 1.1) : spike(r * 0.17 * nose, r * 0.62 * nose), skin, 0, c - 0.14 * r, r * (loaf ? 1.02 : 1.1), loaf ? 0 : 100, 0, 0);
   };
@@ -1584,7 +1584,7 @@ function planOf(kind, side) {
     arms(loaf ? 0.2 : 0.18, 0.29, 0.32, 0.045, loaf ? SUGAR : SOOT);
   } else if (kind === 2) {
     // A horse worn round the waist: a head before, a tail behind, and the rider's own two legs.
-    set('hips', 0, 0.36); set('torso', 0, 0.13, -0.05); set('head', 0, 0.3); set('mane', 0, 0.14, 0.22); legs(0.1, 0.02, 0.38, 0.055, loaf ? CRUST : SOOT, BLACK); const hair = loaf ? CREAM : PAPER, coat = loaf ? CRUST : SLATE, m = on('mane');
+    set('hips', 0, 0.36); set('torso', 0, 0.13, -0.05); set('head', 0, 0.3); set('mane', 0, 0.16, 0.22); legs(0.1, 0.02, 0.38, 0.055, loaf ? CRUST : SOOT, BLACK); const hair = loaf ? CREAM : PAPER, coat = loaf ? CRUST : SLATE, m = on('mane');
     if (loaf) {
       hips.add(ball(0.26, 0.88, 0.72, 1.18), coat, 0, 0.04, 0).add(hoopOf(0.17, 0.045), CREAM, 0, 0.17, -0.05, 90); for (let i = 0; i < 4; i++) hips.add(ball(0.065 - i * 0.008), hair, 0, 0.1 - i * 0.085, -0.31 - i * 0.03);
       m.add(ball(0.135, 0.82, 1.7, 0.95), coat, 0, 0.17, 0.03, 18).add(ball(0.125, 0.85, 0.85, 1.55), coat, 0, 0.36, 0.17, 24).add(ball(0.078, 1.1, 0.9, 0.8), CREAM, 0, 0.29, 0.32); for (const s of [-1, 1]) m.add(ball(0.045, 0.8, 1.7, 0.7), coat, s * 0.07, 0.5, 0.07).add(ball(0.03), BLACK, s * 0.1, 0.4, 0.19); for (let i = 0; i < 5; i++) m.add(ball(0.062), hair, 0, 0.48 - i * 0.1, -0.02 - i * 0.022);
@@ -1612,7 +1612,7 @@ function planOf(kind, side) {
   } else if (kind === 4) {
     set('hips', 0, 0.2); set('torso', 0, 0.02); set('head', 0, 0.76); legs(0.14, 0, 0.2, 0.075, loaf ? CRUST : SOOT, BLACK); const brick = mix(CRUST, JAM, 0.35), pale = mix(CRUST, CREAM, 0.72);
     if (loaf) {
-      t.add(turned([[0, 0], [0.33, 0], [0.36, 0.06], [0.33, 0.4], [0.3, 0.74], [0, 0.76]], 24), pale, 0, 0, 0); for (let row = 0; row < 5; row++) for (let i = 0; i < 9; i++) if ((row > 2 || Math.abs((i * 40 + row * 20 + 180) % 360 - 180) > 45) && (i + row) % 2 === 0) t.add(slab(0.13, 0.08, 0.03), brick, Math.sin((i * 40 + row * 20) * RAD) * (0.335 - row * 0.009), 0.09 + row * 0.14, Math.cos((i * 40 + row * 20) * RAD) * (0.335 - row * 0.009), 0, i * 40 + row * 20);
+      t.add(turned([[0, 0], [0.33, 0], [0.36, 0.06], [0.33, 0.4], [0.3, 0.74], [0, 0.76]], 24), pale, 0, 0, 0); for (let row = 0; row < 5; row++) for (let i = 0; i < 9; i++) if ((row > 2 || Math.abs((i * 40 + row * 20 + 180) % 360 - 180) > 45) && (i + row) % 2 === 0) t.add(slab(0.13, 0.08, 0.03), brick, Math.sin((i * 40 + row * 20) * RAD) * (0.352 - row * 0.01), 0.09 + row * 0.14, Math.cos((i * 40 + row * 20) * RAD) * (0.352 - row * 0.01), 0, i * 40 + row * 20);
       t.add(slab(0.3, 0.22, 0.04), BLACK, 0, 0.18, 0.315).add(tube(0.15, 0.15, 0.04, 18), BLACK, 0, 0.29, 0.315, 90).add(ball(0.09, 1.2, 0.8, 0.4), EMBER, 0, 0.17, 0.33); set('door', 0.16, 0.18, 0.35); on('door').add(slab(0.32, 0.22, 0.035), CRUST, -0.16, 0, 0).add(tube(0.16, 0.16, 0.035, 18), CRUST, -0.16, 0.11, 0, 90).add(ball(0.03), GILT, -0.27, 0.02, 0.03).add(slab(0.18, 0.02, 0.01), EMBER, -0.16, 0.06, 0.02).add(slab(0.18, 0.02, 0.01), EMBER, -0.16, 0.12, 0.02);
       head.add(tube(0.36, 0.31, 0.12, 24), pale, 0, 0.05, 0).add(tube(0.3, 0.3, 0.02, 24), BLACK, 0, 0.115, 0); for (let i = 0; i < 6; i++) head.add(slab(0.17, 0.14, 0.1), i % 2 ? brick : pale, Math.sin((i * 60 + 30) * RAD) * 0.31, 0.17, Math.cos((i * 60 + 30) * RAD) * 0.31, 0, i * 60 + 30); for (const s of [-1, 1]) t.add(ball(0.062, 1, 1.15, 0.6), WHITE, s * 0.1, 0.61, 0.295).add(ball(0.034, 1, 1, 0.7), BLACK, s * 0.09, 0.605, 0.332).add(slab(0.13, 0.035, 0.04), brick, s * 0.1, 0.7, 0.305, 0, 0, s * 12); t.add(ball(0.05, 1.2, 0.9, 1), JAM, 0, 0.53, 0.33);
       tool.add(tube(0.02, 0.02, 0.6, 8), CRUST, 0, 0.18, 0).add(ball(0.13, 1, 1.3, 0.14), CREAM, 0, 0.58, 0);
@@ -1627,7 +1627,7 @@ function planOf(kind, side) {
     set('hips', 0, 0.2); set('torso', 0, 0.56); set('head', 0, 0.3); legs(0.08, 0, 0.2, 0.045, skin, loaf ? JAM : BLACK);
     if (loaf) {
       for (const [r, y, h, c] of [[0.36, -0.03, 0.2, CREAM], [0.28, 0.17, 0.2, SUGAR], [0.2, 0.36, 0.2, CREAM]]) { hips.add(tube(r * 0.96, r, h, 26), c, 0, y, 0).add(hoopOf(r * 0.95, 0.03, 26), JAM, 0, y + h / 2 - 0.01, 0, 90); for (let i = 0; i < 9; i++) hips.add(ball(0.032, 1, i % 2 ? 1.9 : 1.2, 0.7), JAM, Math.sin(i * 0.7) * r * 0.97, y + h / 2 - 0.05, Math.cos(i * 0.7) * r * 0.97); }
-      t.add(ball(0.135, 1, 1.2, 0.85), JAM, 0, 0.09, 0).add(ball(0.1, 1.45, 0.5, 0.8), SUGAR, 0, 0.2, 0.02).add(tube(0.04, 0.05, 0.1), skin, 0, 0.27, 0); skull(0.13, 1.02); face(0.13, { nose: 0.7 }); head.add(new THREE.SphereGeometry(0.148, 16, 10, 0, 6.3, 0, 1.75), CRUST, 0, 0.145, -0.022, -18).add(ball(0.09), CRUST, 0, 0.21, -0.15).add(ball(0.035, 1.5, 0.6, 0.6), JAM, 0, 0.065, 0.118);
+      t.add(ball(0.135, 1, 1.2, 0.85), JAM, 0, 0.09, 0).add(ball(0.1, 1.45, 0.5, 0.8), SUGAR, 0, 0.2, 0.02).add(tube(0.04, 0.05, 0.1), skin, 0, 0.27, 0); skull(0.13, 1.02); face(0.13, { nose: 0.7 }); head.add(new THREE.SphereGeometry(0.148, 16, 10, 0, 6.3, 0, 1.75), HAIR, 0, 0.145, -0.022, -18).add(ball(0.09), HAIR, 0, 0.21, -0.15).add(ball(0.02, 1.7, 0.45, 0.6), skin.clone().lerp(JAM, 0.4), 0, 0.055, 0.112);
       head.add(hoopOf(0.12, 0.024), GILT, 0, 0.27, 0, 90); for (let i = 0; i < 8; i++) head.add(tube(0.012, 0.012, 0.11, 6), GILT, Math.sin(i * 0.785) * 0.13, 0.32, Math.cos(i * 0.785) * 0.13).add(ball(0.034), SUGAR, Math.sin(i * 0.785) * 0.142, 0.39, Math.cos(i * 0.785) * 0.142);
       tool.add(tube(0.022, 0.028, 0.26, 8), CRUST, 0, 0.06, 0); for (const a of [0, 60, 120]) tool.add(hoopOf(0.1, 0.009, 18).scale(0.8, 1.7, 1), STEEL, 0, 0.34, 0, 0, a);
     } else {
@@ -1645,7 +1645,7 @@ function planOf(kind, side) {
       head.add(tube(0.15, 0.14, 0.09, 18), GILT, 0, 0.3, 0).add(ball(0.125, 1, 0.85, 1), JAM, 0, 0.35, 0); for (let i = 0; i < 4; i++) head.add(hoopOf(0.13, 0.018, 20), GILT, 0, 0.345, 0, 0, i * 45); head.add(slab(0.036, 0.19, 0.036), GILT, 0, 0.56, 0).add(slab(0.13, 0.036, 0.036), GILT, 0, 0.58, 0);
       tool.add(pill(0.058, 0.62), CRUST, 0, 0.24, 0); for (let i = 0; i < 5; i++) tool.add(slab(0.075, 0.018, 0.03), CREAM, 0, 0.02 + i * 0.11, 0.045, 0, 0, 28);
     } else {
-      hips.add(tube(0.19, 0.29, 0.34, 4), SLATE, 0, 0.0, 0, 0, 45); t.add(tube(0.25, 0.2, 0.52, 4), SLATE, 0, 0.24, 0, 0, 45).add(slab(0.1, 0.46, 0.02), PAPER, 0, 0.26, 0.168, 4).add(slab(0.5, 0.09, 0.3), SOOT, 0, 0.5, 0); for (const y of [0.12, 0.24, 0.36]) t.add(slab(0.035, 0.035, 0.03), GILT, 0, y, 0.185); t.add(slab(0.46, 0.94, 0.03), cape, 0, 0.06, -0.2, 9).add(slab(0.44, 0.1, 0.1), PAPER, 0, 0.53, -0.1);
+      hips.add(tube(0.19, 0.29, 0.34, 4), SLATE, 0, 0.0, 0, 0, 45); t.add(tube(0.25, 0.2, 0.52, 4), SLATE, 0, 0.24, 0, 0, 45).add(slab(0.1, 0.46, 0.02), PAPER, 0, 0.26, 0.168, 4).add(slab(0.5, 0.09, 0.3), SOOT, 0, 0.5, 0); for (const y of [0.12, 0.24, 0.36]) t.add(slab(0.035, 0.035, 0.03), GILT, 0, y, 0.185); t.add(slab(0.46, 0.9, 0.03), cape, 0, 0.04, -0.215, 9).add(slab(0.44, 0.1, 0.14), PAPER, 0, 0.54, -0.11);
       skull(0.135, 1.15); face(0.135, { nose: 1.2 }); head.add(slab(0.2, 0.2, 0.08), PAPER, 0, 0.0, 0.1).add(slab(0.24, 0.035, 0.05), PAPER, 0, 0.115, 0.125).add(slab(0.27, 0.13, 0.27), GILT, 0, 0.36, 0); for (const [x, z] of [[-0.1, -0.1], [0.1, -0.1], [-0.1, 0.1], [0.1, 0.1]]) head.add(spike(0.055, 0.15), GILT, x, 0.49, z, 0, 45); head.add(slab(0.042, 0.28, 0.042), GILT, 0, 0.55, 0).add(slab(0.17, 0.042, 0.042), GILT, 0, 0.6, 0);
       tool.add(tube(0.03, 0.03, 0.46, 8), CRUST, 0, 0.12, 0).add(ball(0.05), CRUST, 0, -0.12, 0).add(slab(0.24, 0.11, 0.17), CRUST, 0, 0.38, 0).add(slab(0.25, 0.035, 0.18), WAX, 0, 0.45, 0);
     }
@@ -1657,7 +1657,7 @@ const _plans = new Map();
 function person(kind, side) {
   const id = kind * 2 + side; if (!_plans.has(id)) _plans.set(id, planOf(kind, side)); const { pieces, put } = _plans.get(id), root = new THREE.Group(), frame = new THREE.Group(), j = { frame }; root.add(frame);
   for (const [name, under] of Object.entries(TREE)) { if (!put[name]) continue; const joint = j[name] = pieces[name] ? new THREE.Mesh(pieces[name], BODY) : new THREE.Group(); joint.position.set(...put[name]); joint.castShadow = joint.receiveShadow = true; j[under].add(joint); }
-  for (const name of ['armR', 'armL', 'legR', 'legL']) j[name].rotation.order = 'XZY'; root.userData.person = true;
+  if (j.mane) j.mane.scale.setScalar(1.18); for (const name of ['armR', 'armL', 'legR', 'legL']) j[name].rotation.order = 'XZY'; root.userData.person = true;
   return { root, j, kind, side, tall: HEIGHT[kind] };
 }
 // Puts a body into the pose `at` (see poses.js). Whole-body places are in board squares, turns in degrees.
