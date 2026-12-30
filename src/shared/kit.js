@@ -96,5 +96,5 @@ export function toward(spots, at, way) {
   if (way === 'ArrowLeft') return (at + spots.length - 1) % spots.length;
   const here = spots[at], rows = spots.map(({ y }) => Math.round((y - here.y) / (way === 'ArrowDown' ? 10 : -10)));     // less than half a row apart is the same row
   const far = i => (rows[i] > 0 ? rows[i] : rows[i] + 1000) * 10000 + Math.abs(spots[i].x - here.x);
-  return spots.reduce((best, _, i) => rows[i] !== 0 && (best === at || far(i) < far(best)) ? i : best, at);
+  return spots.reduce((best, _, i) => far(i) < far(best) ? i : best, at);
 }

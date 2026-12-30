@@ -8,7 +8,7 @@ The town of Upper Crust bakes. The Office of Everything counts, and has put a ta
 
 - Everyone walks to their square, round the others. Each of the 30 pairings of attacker and victim has a fight of its own, 3 to 6 seconds long. Skip one with Space or X, or choose short fights or none in the options.
 - The full rules of chess, with castling, en passant, promotion, and draws by stalemate, repetition, fifty moves or too few pieces.
-- Four levels. The computer thinks in the background. In matches, Even beat Gentle in 39 games of 40, Hard beat Even in all 40, and Master beat Hard in 37 of 40.
+- Four levels. The computer thinks in the background. In matches, Even beat Gentle in 39 games of 40, Hard beat Even in all 40, and Master beat Hard in 19 of 20 and drew the other.
 - Two players at one computer, hints, undo, a clock if you want one, and a saved game that waits for you.
 
 ## Install
