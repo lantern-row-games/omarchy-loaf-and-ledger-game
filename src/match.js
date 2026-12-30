@@ -25,7 +25,7 @@ export function chessMatch(rules) {
   function verdict(g) {
     const why = rules.adjudicate(g.p, g.moves, g.keys.filter(k => k === g.keys.at(-1)).length);
     if (why) return why.endsWith('wins') ? { winner: 1 - turn(g), why: 'mate' } : { winner: null, why };
-    if (g.clock && g.time[turn(g)] <= 0) { const other = 1 - turn(g), able = [...g.p.b].some(v => v && (v & 7) !== KING && (v >> 3 ? 0 : 1) === other); return able ? { winner: other, why: 'time' } : { winner: null, why: 'time-draw' }; }
+    if (g.clock && g.time[turn(g)] <= 0) { const other = 1 - turn(g), able = [...g.p.b].some(v => v && (v & 7) !== KING && v >> 3 === (g.p.white ? 0 : 1)); return able ? { winner: other, why: 'time' } : { winner: null, why: 'time-draw' }; }
     return null;
   }
   // Takes back the last move; against the computer, back to the player's own turn. How many moves went, 0 if none can.

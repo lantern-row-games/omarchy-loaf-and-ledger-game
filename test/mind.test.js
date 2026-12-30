@@ -45,8 +45,11 @@ test('with one move there is nothing to think about, and with none nothing to pl
 });
 test('it stops when its time is up, with the best move so far', () => {
   let t = 0; const hurried = chessMind(rules, () => (t += 4)), p = at(all[1]), r = hurried.think(p, { ms: 60 }); assert.ok(rules.legal(p).includes(r.move)); assert.ok(r.depth >= 1 && r.depth < 9);
+  // Cut short in the middle of a look, at any point of it.
+  for (let ms = 16; ms < 60; ms += 8) for (const text of all) { t = 0; assert.ok(rules.legal(at(text)).includes(hurried.think(at(text), { ms }).move)); }
   t = 0; const one = hurried.think(p, { ms: 1 }); assert.ok(rules.legal(p).includes(one.move));
 });
+test('left to itself it reads the time from the computer', () => assert.equal(chessMind(rules).think(at('6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1'), { level: 0 }).move, mv('a1', 'a8')));
 test('the gentler levels vary with the seed, Master does not', () => {
   const moves = level => new Set(Array.from({ length: 12 }, (_, seed) => mind.think(at(START), { level, seed, ms: 1 }).move)); assert.ok(moves(0).size > 3); assert.ok(moves(1).size > 1);
   assert.equal(mind.think(at(all[5]), { level: 2, seed: 4 }).move, mind.think(at(all[5]), { level: 2, seed: 4 }).move);
