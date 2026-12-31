@@ -1,0 +1,1 @@
+{ "private": true, "description": "What scripts/tidy.mjs needs", "dependencies": { "acorn": "8.19.2", "prettier": "3.10.3" } }

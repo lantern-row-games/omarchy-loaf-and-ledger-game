@@ -1,97 +1,481 @@
 // ---- Loaf and Ledger: choosing moves, the computer's turn, and what the page says -----------------
-const rules = chessRules(), match = chessMatch(rules), { save: saveOf, restore: goodSave } = match, tallyKey = () => `${opt.level}`; let mind = null;
-const SIDE_CSS = ['#' + SUGAR.getHexString(), '#' + SOOT.getHexString()], PIECES = KINDS.map(k => k && say(k)), CHOICES = [5, 4, 3, 2], square = s => rules.squareName(s);
-const showExtra = () => goodRow('times', CLOCKS.map(t => t ? say('minutes', { n: t / 60 }) : say('noClock')), opt.clock, n => choose('clock', n)), extraInput = key => key === 'b' && (choose('clock', (opt.clock + 1) % CLOCKS.length), true);
+const rules = chessRules();
+const match = chessMatch(rules);
+const { save: saveOf, restore: goodSave } = match;
+const tallyKey = () => `${opt.level}`;
+let mind = null;
+const SIDE_CSS = ['#' + SUGAR.getHexString(), '#' + SOOT.getHexString()];
+const PIECES = KINDS.map(k => k && say(k));
+const CHOICES = [5, 4, 3, 2];
+const square = s => rules.squareName(s);
+const showExtra = () =>
+  goodRow(
+    'times',
+    CLOCKS.map(t => (t ? say('minutes', { n: t / 60 }) : say('noClock'))),
+    opt.clock,
+    n => choose('clock', n),
+  );
+const extraInput = key => key === 'b' && (choose('clock', (opt.clock + 1) % CLOCKS.length), true);
 function work(job) {
-  mind ??= chessMind(rules); if (job.book) { const m = mind.book(job.list, job.seed / 1e9 % 1); if (m >= 0 && rules.legal(job.p).includes(m)) return { move: m, depth: 0, runs: 0 }; }
-  const { move, depth, count } = mind.think(job.p, { level: job.level, past: job.past, seed: job.seed, ...(job.brief ? { ms: 150 } : job.ms ? { ms: job.ms } : {}) }); return { move, depth, runs: count };
+  mind ??= chessMind(rules);
+  if (job.book) {
+    const m = mind.book(job.list, (job.seed / 1e9) % 1);
+    if (m >= 0 && rules.legal(job.p).includes(m)) return { move: m, depth: 0, runs: 0 };
+  }
+  const { move, depth, count } = mind.think(job.p, {
+    level: job.level,
+    past: job.past,
+    seed: job.seed,
+    ...(job.brief ? { ms: 150 } : job.ms ? { ms: job.ms } : {}),
+  });
+  return { move, depth, runs: count };
 }
+
 const threadSource = () => `${chessRules}\n${chessMind}\nconst rules = chessRules(); let mind = null;\n${work}`;
-let g = null, at = 12, sel = null, hint = null, promo = null, moving = true, told = '', drawn = '';
-const flipped = () => !g.two && g.me === 1, mine = () => match.mine(g), sideNow = () => match.turn(g), how = () => FIGHT[opt.fights ?? (calm() ? 1 : 0)];
-function build() { buildStage(); }
-const keep = () => { if (!FIXED_SEED) saved.set('state', saveOf(g)); };
-function reset() {
-  hush(); scenes = []; rushing = finished = false; view.to = null; const old = savedGame(); g = (!fresh && old) || match.begin({ two: opt.two, level: opt.level, me: opt.side, clock: CLOCKS[opt.clock] }); fresh = false; score = 0; at = flipped() ? 52 : 12; lastPointer.copy(pointer); layout(); showChoices(old); nextTurn();
+let g = null;
+let at = 12;
+let sel = null;
+let hint = null;
+let promo = null;
+let moving = true;
+let told = '';
+let drawn = '';
+const flipped = () => !g.two && g.me === 1;
+const mine = () => match.mine(g);
+const sideNow = () => match.turn(g);
+const how = () => FIGHT[opt.fights ?? (calm() ? 1 : 0)];
+function build() {
+  buildStage();
 }
-function nextTurn() { sel = hint = promo = null; $('promote').hidden = true; rushing = false; }
+
+const keep = () => {
+  if (!FIXED_SEED) saved.set('state', saveOf(g));
+};
+
+function reset() {
+  hush();
+  scenes = [];
+  rushing = finished = false;
+  view.to = null;
+  const old = savedGame();
+  g = (!fresh && old) || match.begin({ two: opt.two, level: opt.level, me: opt.side, clock: CLOCKS[opt.clock] });
+  fresh = false;
+  score = 0;
+  at = flipped() ? 52 : 12;
+  lastPointer.copy(pointer);
+  layout();
+  showChoices(old);
+  nextTurn();
+}
+
+function nextTurn() {
+  sel = hint = promo = null;
+  $('promote').hidden = true;
+  rushing = false;
+}
+
 const inCheck = () => rules.check(g.p, g.p.white);
 function over() {
-  const end = match.verdict(g); if (!end) return false; const { winner, why } = end; finished = true; const says = say(`end_${why}`, { who: SIDES[sideNow()] }); finale(winner); if (why === 'mate') herald(say('mate'), 2.2); else herald(says, 2.2);
-  step(0, null, () => { rushing = false; const detail = say('after', { why: says, n: Math.ceil(g.list.length / 2) }); if (winner === null) finish(0, say('drawn'), detail); else finish(g.two || winner === g.me ? 1 : -1, g.two ? winsTitle(winner) : say(winner === g.me ? 'victory' : 'defeat'), detail); }); return true;
+  const end = match.verdict(g);
+  if (!end) return false;
+  const { winner, why } = end;
+  finished = true;
+  const says = say(`end_${why}`, { who: SIDES[sideNow()] });
+  finale(winner);
+  if (why === 'mate') herald(say('mate'), 2.2);
+  else herald(says, 2.2);
+  step(0, null, () => {
+    rushing = false;
+    const detail = say('after', { why: says, n: Math.ceil(g.list.length / 2) });
+    if (winner === null) finish(0, say('drawn'), detail);
+    else finish(g.two || winner === g.me ? 1 : -1, g.two ? winsTitle(winner) : say(winner === g.me ? 'victory' : 'defeat'), detail);
+  });
+  return true;
 }
+
 // Plays a move and stages it: the walk, the fight, and whatever else comes with it.
 function commit(m) {
-  const taken = [...g.p.b], what = match.play(g, m), { from, to, kind, side, victim, passing, castles, promotion } = what, a = actors.get(from), v = victim ? actors.get(victim.at) : null, style = how(); sel = hint = promo = null; $('promote').hidden = true;
-  tell(spokenMove(what)); actors.delete(from); if (v) actors.delete(victim.at); a.sq = to; actors.set(to, a); taken[from] = 0; sound(300, 0.05, 'triangle', 380, 0.1);
+  const taken = [...g.p.b];
+  const what = match.play(g, m);
+  const { from, to, kind, side, victim, passing, castles, promotion } = what;
+  const a = actors.get(from);
+  const v = victim ? actors.get(victim.at) : null;
+  const style = how();
+  sel = hint = promo = null;
+  $('promote').hidden = true;
+  tell(spokenMove(what));
+  actors.delete(from);
+  if (v) actors.delete(victim.at);
+  a.sq = to;
+  actors.set(to, a);
+  taken[from] = 0;
+  sound(300, 0.05, 'triangle', 380, 0.1);
   if (!v) walk(a, wayRound(taken, from, to));
-  else if (style === 'none') { const dir = approach(taken, from, victim.at); walk(a, wayTo(taken, from, victim.at, dir)); let start; step(0.3, k => { start ??= { ...v.at }; v.at = { ...start, size: 1 - k * 0.95, y: 0.4 * k }; }, () => { if (!rushing) { puff(X(victim.at), 0.5, Z(victim.at), 40, v.side); cue('pop'); } leave(v); bench(v.kind, v.side); }); walk(a, [{ x: victim.at % 8 - dir.x, y: (victim.at >> 3) - dir.y }, { x: to % 8, y: to >> 3 }]); }
-  else {
-    const dir = approach(taken, from, victim.at); walk(a, wayTo(taken, from, victim.at, dir)); actors.set(-1, v);    // still on the stage, on no square
-    fighting(a, v, victim.at, dir, style, () => actors.delete(-1)); if (passing) walk(a, [{ x: victim.at % 8, y: victim.at >> 3 }, { x: to % 8, y: to >> 3 }]);
+  else if (style === 'none') {
+    const dir = approach(taken, from, victim.at);
+    walk(a, wayTo(taken, from, victim.at, dir));
+    let start;
+    step(
+      0.3,
+      k => {
+        start ??= { ...v.at };
+        v.at = { ...start, size: 1 - k * 0.95, y: 0.4 * k };
+      },
+      () => {
+        if (!rushing) {
+          puff(X(victim.at), 0.5, Z(victim.at), 40, v.side);
+          cue('pop');
+        }
+        leave(v);
+        bench(v.kind, v.side);
+      },
+    );
+    walk(a, [
+      { x: (victim.at % 8) - dir.x, y: (victim.at >> 3) - dir.y },
+      { x: to % 8, y: to >> 3 },
+    ]);
+  } else {
+    const dir = approach(taken, from, victim.at);
+    walk(a, wayTo(taken, from, victim.at, dir));
+    actors.set(-1, v); // still on the stage, on no square
+    fighting(a, v, victim.at, dir, style, () => actors.delete(-1));
+    if (passing)
+      walk(a, [
+        { x: victim.at % 8, y: victim.at >> 3 },
+        { x: to % 8, y: to >> 3 },
+      ]);
   }
-  turnHome(a); if (castles) { const rook = actors.get(castles.from); actors.delete(castles.from); rook.sq = castles.to; actors.set(castles.to, rook); castling(rook, castles.from, castles.to); highFive(a, rook); }
+  turnHome(a);
+  if (castles) {
+    const rook = actors.get(castles.from);
+    actors.delete(castles.from);
+    rook.sq = castles.to;
+    actors.set(castles.to, rook);
+    castling(rook, castles.from, castles.to);
+    highFive(a, rook);
+  }
   if (promotion) promoting(a, promotion, to);
-  step(0, null, () => { nextTurn(); if (over()) return; keep(); if (inCheck()) { herald(say('check'), 1.2); sound(660, 0.16, 'triangle', 880, 0.16); } });
+  step(0, null, () => {
+    nextTurn();
+    if (over()) return;
+    keep();
+    if (inCheck()) {
+      herald(say('check'), 1.2);
+      sound(660, 0.16, 'triangle', 880, 0.16);
+    }
+  });
 }
+
 function spokenMove({ from, to, kind, side, victim, castles, passing, promotion }) {
-  const who = SIDES[side], piece = PIECES[kind]; return sentences([castles ? say(to > from ? 'castleShort' : 'castleLong', { who }) : say(victim ? 'took' : 'moved', { who, piece, from: square(from), to: square(to), victim: victim && PIECES[victim.kind] }), passing && say('passing'), promotion && say('becomes', { piece: PIECES[promotion] })], LANG);
+  const who = SIDES[side];
+  const piece = PIECES[kind];
+  return sentences(
+    [
+      castles
+        ? say(to > from ? 'castleShort' : 'castleLong', { who })
+        : say(victim ? 'took' : 'moved', { who, piece, from: square(from), to: square(to), victim: victim && PIECES[victim.kind] }),
+      passing && say('passing'),
+      promotion && say('becomes', { piece: PIECES[promotion] }),
+    ],
+    LANG,
+  );
 }
+
 // The squares as buttons for a screen reader, and what stands where. Row by row as seen.
-const seen = i => flipped() ? i ^ 7 : i ^ 56, pieceName = v => say('pieceOf', { piece: PIECES[v & 7], who: SIDES[v >> 3 ? 0 : 1] });
-const standing = () => sentences([$('turn').textContent, inCheck() && say('check'), g.list.length && say('lastWas', { from: square(g.list.at(-1) & 63), to: square(g.list.at(-1) >> 6 & 63) }), g.clock && say('timeLeft', { a: SIDES[0], x: clockText(0), b: SIDES[1], y: clockText(1) }), ...[0, 1].map(side => say('stand', { who: SIDES[side], list: listed([6, 5, 4, 3, 2, 1].flatMap(kind => [...g.p.b.keys()].filter(s => g.p.b[s] === (kind | (side ? 0 : 8))).map(s => `${PIECES[kind]} ${square(s)}`)), LANG) }))], LANG);
+const seen = i => (flipped() ? i ^ 7 : i ^ 56);
+const pieceName = v => say('pieceOf', { piece: PIECES[v & 7], who: SIDES[v >> 3 ? 0 : 1] });
+const standing = () =>
+  sentences(
+    [
+      $('turn').textContent,
+      inCheck() && say('check'),
+      g.list.length && say('lastWas', { from: square(g.list.at(-1) & 63), to: square((g.list.at(-1) >> 6) & 63) }),
+      g.clock && say('timeLeft', { a: SIDES[0], x: clockText(0), b: SIDES[1], y: clockText(1) }),
+      ...[0, 1].map(side =>
+        say('stand', {
+          who: SIDES[side],
+          list: listed(
+            [6, 5, 4, 3, 2, 1].flatMap(kind =>
+              [...g.p.b.keys()].filter(s => g.p.b[s] === (kind | (side ? 0 : 8))).map(s => `${PIECES[kind]} ${square(s)}`),
+            ),
+            LANG,
+          ),
+        }),
+      ),
+    ],
+    LANG,
+  );
 function readOut(idle) {
-  const froms = new Set(g.moves.map(m => m & 63)), lands = new Set(sel === null ? [] : open().map(m => m >> 6 & 63));
-  mirror(say('board'), Array.from({ length: 64 }, (_, i) => { const s = seen(i), v = g.p.b[s]; return listed([square(s), v ? pieceName(v) : say('empty'), idle && (s === sel ? say('chosen') : lands.has(s) ? say(v ? 'canTake' : 'canLand') : sel === null && froms.has(s) && say('canMove'))], LANG); }), seen(at), i => { if (state !== 'playing' || !mine() || scenes.length || promo) return; at = seen(i); press(at); });
+  const froms = new Set(g.moves.map(m => m & 63));
+  const lands = new Set(sel === null ? [] : open().map(m => (m >> 6) & 63));
+  mirror(
+    say('board'),
+    Array.from({ length: 64 }, (_, i) => {
+      const s = seen(i);
+      const v = g.p.b[s];
+      return listed(
+        [
+          square(s),
+          v ? pieceName(v) : say('empty'),
+          idle &&
+            (s === sel ? say('chosen') : lands.has(s) ? say(v ? 'canTake' : 'canLand') : sel === null && froms.has(s) && say('canMove')),
+        ],
+        LANG,
+      );
+    }),
+    seen(at),
+    i => {
+      if (state !== 'playing' || !mine() || scenes.length || promo) return;
+      at = seen(i);
+      press(at);
+    },
+  );
 }
+
 const resting = () => state === 'playing' && !moving && !fight;
 // Choosing a move: a piece, then where it goes, then, at the far end, what the pawn becomes.
-const open = () => sel === null ? [] : g.moves.filter(m => (m & 63) === sel);
+const open = () => (sel === null ? [] : g.moves.filter(m => (m & 63) === sel));
 function press(s) {
-  const list = open().filter(m => (m >> 6 & 63) === s); if (list.length === 1) return commit(list[0]); if (list.length) return askPromotion(s);
-  const v = g.p.b[s], own = v && (v >> 3 ? 0 : 1) === sideNow(); if (own && s !== sel) { sel = s; if (open().length) { sound(520, 0.05, 'triangle', 640, 0.1); urge(listed([pieceName(v), say('ways', { n: new Set(open().map(m => m >> 6 & 63)).size })], LANG)); return; } const why = say(inCheck() ? 'mustAnswer' : 'blockedPiece'); sel = null; herald(why); }
-  else if (sel !== null) { sel = null; hint = null; if (own) return; } sound(150, 0.09, 'triangle', 110, 0.12);
+  const list = open().filter(m => ((m >> 6) & 63) === s);
+  if (list.length === 1) return commit(list[0]);
+  if (list.length) return askPromotion(s);
+  const v = g.p.b[s];
+  const own = v && (v >> 3 ? 0 : 1) === sideNow();
+  if (own && s !== sel) {
+    sel = s;
+    if (open().length) {
+      sound(520, 0.05, 'triangle', 640, 0.1);
+      urge(listed([pieceName(v), say('ways', { n: new Set(open().map(m => (m >> 6) & 63)).size })], LANG));
+      return;
+    }
+    const why = say(inCheck() ? 'mustAnswer' : 'blockedPiece');
+    sel = null;
+    herald(why);
+  } else if (sel !== null) {
+    sel = null;
+    hint = null;
+    if (own) return;
+  }
+  sound(150, 0.09, 'triangle', 110, 0.12);
 }
+
 function askPromotion(s) {
-  promo = { to: s, k: 0 }; const side = sideNow(); $('promote').hidden = false; $('promote').setAttribute('aria-label', say('promote')); $('promote').replaceChildren(...CHOICES.map((kind, i) => { const b = document.createElement('button'), c = document.createElement('canvas'); emblemOn(c, kind, side); b.append(c, PIECES[kind]); b.onclick = () => promoteTo(i); return b; })); pointAt(0);
+  promo = { to: s, k: 0 };
+  const side = sideNow();
+  $('promote').hidden = false;
+  $('promote').setAttribute('aria-label', say('promote'));
+  $('promote').replaceChildren(
+    ...CHOICES.map((kind, i) => {
+      const b = document.createElement('button');
+      const c = document.createElement('canvas');
+      emblemOn(c, kind, side);
+      b.append(c, PIECES[kind]);
+      b.onclick = () => promoteTo(i);
+      return b;
+    }),
+  );
+  pointAt(0);
 }
-function pointAt(k) { promo.k = (k + 4) % 4; [...$('promote').children].forEach((b, i) => b.classList.toggle('on', i === promo.k)); urge(listed([say('promote'), PIECES[CHOICES[promo.k]]], LANG)); }
-function promoteTo(k) { const m = open().find(m => (m >> 6 & 63) === promo.to && m >> 12 === CHOICES[k]); promo = null; commit(m); }
-function undo() { hush(); const n = match.undo(g); if (!n) return void sound(150, 0.09, 'triangle', 110, 0.12); scenes = []; rushing = finished = false; view.to = null; layout(); nextTurn(); if (g.list.length) keep(); else saved.remove_('state'); sound(400, 0.1, 'triangle', 280, 0.12); tell(say('undone', { n })); }
+
+function pointAt(k) {
+  promo.k = (k + 4) % 4;
+  [...$('promote').children].forEach((b, i) => b.classList.toggle('on', i === promo.k));
+  urge(listed([say('promote'), PIECES[CHOICES[promo.k]]], LANG));
+}
+
+function promoteTo(k) {
+  const m = open().find(m => ((m >> 6) & 63) === promo.to && m >> 12 === CHOICES[k]);
+  promo = null;
+  commit(m);
+}
+
+function undo() {
+  hush();
+  const n = match.undo(g);
+  if (!n) return void sound(150, 0.09, 'triangle', 110, 0.12);
+  scenes = [];
+  rushing = finished = false;
+  view.to = null;
+  layout();
+  nextTurn();
+  if (g.list.length) keep();
+  else saved.remove_('state');
+  sound(400, 0.1, 'triangle', 280, 0.12);
+  tell(say('undone', { n }));
+}
+
 const think = (job, done) => ask({ p: g.p, past: g.past, list: g.list, seed: 1 + Math.floor(random() * 1e9), ...job }, done);
-function askHint() { if (waiting || answer) return; think({ level: 3, ms: 700 }, r => { hint = r.move; sel = hint & 63; at = hint >> 6 & 63; sound(880, 0.1, 'triangle', 990, 0.1); urge(say('hintSays', { piece: PIECES[g.p.b[sel] & 7], from: square(sel), to: square(at) })); }); }
+function askHint() {
+  if (waiting || answer) return;
+  think({ level: 3, ms: 700 }, r => {
+    hint = r.move;
+    sel = hint & 63;
+    at = (hint >> 6) & 63;
+    sound(880, 0.1, 'triangle', 990, 0.1);
+    urge(say('hintSays', { piece: PIECES[g.p.b[sel] & 7], from: square(sel), to: square(at) }));
+  });
+}
+
 // The mouse points at the person it touches first, or else at the square behind.
-const _low = new THREE.Vector3(), _high = new THREE.Vector3();
+const _low = new THREE.Vector3();
+const _high = new THREE.Vector3();
 function pointed() {
-  const p = pickPlane(0); if (!p) return null; const ray = _raycaster.ray; board.worldToLocal(p); const c = Math.floor(p.x + 4), r = Math.floor(4 - p.z), ground = r >= 0 && c >= 0 && r < 8 && c < 8 ? r * 8 + c : null, lands = open().map(m => m >> 6 & 63); let best = null, near = Infinity;
-  for (const a of actors.values()) { a.root.getWorldPosition(_low); _low.y = 0.15; _high.copy(_low).setY(a.tall - 0.1); if (ray.distanceSqToSegment(_low, _high) > 0.05) continue; const d = camera.position.distanceTo(_low); if (d < near) { near = d; best = a.sq; } }
-  return best === null || lands.length && !lands.includes(best) && lands.includes(ground) ? ground : best;
+  const p = pickPlane(0);
+  if (!p) return null;
+  const ray = _raycaster.ray;
+  board.worldToLocal(p);
+  const c = Math.floor(p.x + 4);
+  const r = Math.floor(4 - p.z);
+  const ground = r >= 0 && c >= 0 && r < 8 && c < 8 ? r * 8 + c : null;
+  const lands = open().map(m => (m >> 6) & 63);
+  let best = null;
+  let near = Infinity;
+  for (const a of actors.values()) {
+    a.root.getWorldPosition(_low);
+    _low.y = 0.15;
+    _high.copy(_low).setY(a.tall - 0.1);
+    if (ray.distanceSqToSegment(_low, _high) > 0.05) continue;
+    const d = camera.position.distanceTo(_low);
+    if (d < near) {
+      near = d;
+      best = a.sq;
+    }
+  }
+  return best === null || (lands.length && !lands.includes(best) && lands.includes(ground)) ? ground : best;
 }
+
 function update(dt) {
-  if (rushing) { while (scenes.length && rushing) runScenes(1e4); rushing = false; } else runScenes(dt); if (state !== 'playing') return; if (wasPressed('info')) return urge(standing()); if (wasPressed('undo') && !finished) return undo();
-  if (fight && (wasPressed('action') || wasPressed('cancel') || wasClicked(0))) { rushing = true; return; } if (finished && scenes.length && (wasPressed('action') || wasClicked(0))) { rushing = true; return; }
-  hear(); if (scenes.length) return; if (match.pass(g, dt)) { hush(); over(); return; }
-  if (!mine()) { if (!waiting && !answer) think({ level: g.level, book: g.level > 0 }, r => commit(g.moves.includes(r.move) ? r.move : g.moves[0])); return; }
-  const dc = (wasPressed('right') ? 1 : 0) - (wasPressed('left') ? 1 : 0), dr = (wasPressed('up') ? 1 : 0) - (wasPressed('down') ? 1 : 0);
-  if (promo) { if (dc) pointAt(promo.k + dc); else if (wasPressed('action')) promoteTo(promo.k); else if (wasPressed('cancel')) { promo = null; $('promote').hidden = true; } return; }
-  if (wasPressed('hint')) return askHint(); const s = flipped() ? -1 : 1;
-  if (dc || dr) { at = clamp((at >> 3) + dr * s, 0, 7) * 8 + clamp(at % 8 + dc * s, 0, 7); sound(300, 0.025, 'triangle', 300, 0.05); }
-  const click = wasClicked(0); if (pointerMoved() || click) { const p = pointed(); if (p !== null) { at = p; if (click) press(p); } } else if (wasPressed('action')) press(at); else if (wasPressed('cancel')) { sel = hint = null; }
+  if (rushing) {
+    while (scenes.length && rushing) runScenes(1e4);
+    rushing = false;
+  } else runScenes(dt);
+  if (state !== 'playing') return;
+  if (wasPressed('info')) return urge(standing());
+  if (wasPressed('undo') && !finished) return undo();
+  if (fight && (wasPressed('action') || wasPressed('cancel') || wasClicked(0))) {
+    rushing = true;
+    return;
+  }
+  if (finished && scenes.length && (wasPressed('action') || wasClicked(0))) {
+    rushing = true;
+    return;
+  }
+  hear();
+  if (scenes.length) return;
+  if (match.pass(g, dt)) {
+    hush();
+    over();
+    return;
+  }
+  if (!mine()) {
+    if (!waiting && !answer) think({ level: g.level, book: g.level > 0 }, r => commit(g.moves.includes(r.move) ? r.move : g.moves[0]));
+    return;
+  }
+  const dc = (wasPressed('right') ? 1 : 0) - (wasPressed('left') ? 1 : 0);
+  const dr = (wasPressed('up') ? 1 : 0) - (wasPressed('down') ? 1 : 0);
+  if (promo) {
+    if (dc) pointAt(promo.k + dc);
+    else if (wasPressed('action')) promoteTo(promo.k);
+    else if (wasPressed('cancel')) {
+      promo = null;
+      $('promote').hidden = true;
+    }
+    return;
+  }
+  if (wasPressed('hint')) return askHint();
+  const s = flipped() ? -1 : 1;
+  if (dc || dr) {
+    at = clamp((at >> 3) + dr * s, 0, 7) * 8 + clamp((at % 8) + dc * s, 0, 7);
+    sound(300, 0.025, 'triangle', 300, 0.05);
+  }
+  const click = wasClicked(0);
+  if (pointerMoved() || click) {
+    const p = pointed();
+    if (p !== null) {
+      at = p;
+      if (click) press(p);
+    }
+  } else if (wasPressed('action')) press(at);
+  else if (wasPressed('cancel')) {
+    sel = hint = null;
+  }
 }
-const pausesAway = () => !!g?.clock;   // a clock never runs while the player is in another window
-const clockText = side => { const t = Math.ceil(g.time[side]); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
-let heard = '';                            // whose turn was last read out
+
+const pausesAway = () => !!g?.clock; // a clock never runs while the player is in another window
+const clockText = side => {
+  const t = Math.ceil(g.time[side]);
+  return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+};
+
+let heard = ''; // whose turn was last read out
 function draw(dt) {
-  if (state !== 'playing' && !scenes.length) hear(); drawTable(dt); const playing = state === 'playing', stirring = drawStage(state === 'paused' || state === 'options' || state === 'help' ? 0 : dt), idle = playing && mine() && !scenes.length && !finished, now = [g.list.length, sel, hint, promo?.to, at, idle, state].join(); moving = stirring || now !== drawn || view.k > 0; drawn = now;
-  shadows(stirring || !calm() || now !== told || !playing); music(98, [0, 2, 4, 5, 7, 9, 10], !!fight || playing && inCheck(), playing || state === 'title');
-  const lay = (m, s) => { m.visible = s !== null && s !== undefined; if (m.visible) { m.position.x = X(s); m.position.z = Z(s); } }, last = g.list.at(-1), lands = idle ? [...new Set(open().map(m => m >> 6 & 63))] : [], quiet = lands.filter(s => !g.p.b[s] && !(s === g.p.ep && (g.p.b[sel] & 7) === 1)), takes = lands.filter(s => !quiet.includes(s)), king = idle && inCheck() ? [...g.p.b].indexOf(6 | (g.p.white ? 8 : 0)) : null;
-  marks.last.forEach((m, i) => lay(m, last === undefined || scenes.length ? null : i ? last >> 6 & 63 : last & 63)); marks.dots.forEach((m, i) => lay(m, quiet[i])); marks.takes.forEach((m, i) => lay(m, takes[i])); lay(marks.chosen, idle ? sel : null); lay(marks.check, king); lay(marks.cursor, idle ? at : null); marks.hint.forEach((m, i) => lay(m, hint === null || !idle ? null : i ? hint >> 6 & 63 : hint & 63));
-  for (const m of labels) { m.visible = opt.letters === 1; m.rotation.z = flipped() ? Math.PI : 0; } document.body.classList.toggle('playing', playing); if (heraldTimer > 0 && (heraldTimer -= dt) <= 0) $('herald').classList.remove('show');
-  const text = say(g.two ? 'turnOf' : mine() ? 'yourTurn' : 'thinks', { who: SIDES[sideNow()] }); if (!scenes.length) put_('turn', text); if (!playing) heard = ''; else if (heard !== text && !scenes.length) { heard = text; tell(text); } if (!scenes.length) { $('turn').dataset.side = sideNow(); $('check').hidden = !inCheck(); } $('lastmove').hidden = last === undefined; if (last !== undefined) put_('lastmove', `${square(last & 63)}–${square(last >> 6 & 63)}`);
-  $('clocks').hidden = !g.clock; if (g.clock) put_('clocks', `${SIDES[0]} ${clockText(0)} · ${SIDES[1]} ${clockText(1)}`); put_('foe', g.two ? say('twoPlayers') : LEVEL_NAMES[g.level]); put_('tip', !idle ? '' : promo ? say('promote') : sel !== null ? say('tipLand') : say(inCheck() ? 'tipCheck' : 'tipPiece'));
-  const reads = [g.list.length, sel, at, idle].join(); if (reads !== told) { told = reads; readOut(idle); }
+  if (state !== 'playing' && !scenes.length) hear();
+  drawTable(dt);
+  const playing = state === 'playing';
+  const stirring = drawStage(state === 'paused' || state === 'options' || state === 'help' ? 0 : dt);
+  const idle = playing && mine() && !scenes.length && !finished;
+  const now = [g.list.length, sel, hint, promo?.to, at, idle, state].join();
+  moving = stirring || now !== drawn || view.k > 0;
+  drawn = now;
+  shadows(stirring || !calm() || now !== told || !playing);
+  music(98, [0, 2, 4, 5, 7, 9, 10], !!fight || (playing && inCheck()), playing || state === 'title');
+  const lay = (m, s) => {
+    m.visible = s !== null && s !== undefined;
+    if (m.visible) {
+      m.position.x = X(s);
+      m.position.z = Z(s);
+    }
+  };
+  const last = g.list.at(-1);
+  const lands = idle ? [...new Set(open().map(m => (m >> 6) & 63))] : [];
+  const quiet = lands.filter(s => !g.p.b[s] && !(s === g.p.ep && (g.p.b[sel] & 7) === 1));
+  const takes = lands.filter(s => !quiet.includes(s));
+  const king = idle && inCheck() ? [...g.p.b].indexOf(6 | (g.p.white ? 8 : 0)) : null;
+  marks.last.forEach((m, i) => lay(m, last === undefined || scenes.length ? null : i ? (last >> 6) & 63 : last & 63));
+  marks.dots.forEach((m, i) => lay(m, quiet[i]));
+  marks.takes.forEach((m, i) => lay(m, takes[i]));
+  lay(marks.chosen, idle ? sel : null);
+  lay(marks.check, king);
+  lay(marks.cursor, idle ? at : null);
+  marks.hint.forEach((m, i) => lay(m, hint === null || !idle ? null : i ? (hint >> 6) & 63 : hint & 63));
+  for (const m of labels) {
+    m.visible = opt.letters === 1;
+    m.rotation.z = flipped() ? Math.PI : 0;
+  }
+  document.body.classList.toggle('playing', playing);
+  if (heraldTimer > 0 && (heraldTimer -= dt) <= 0) $('herald').classList.remove('show');
+  const text = say(g.two ? 'turnOf' : mine() ? 'yourTurn' : 'thinks', { who: SIDES[sideNow()] });
+  if (!scenes.length) put_('turn', text);
+  if (!playing) heard = '';
+  else if (heard !== text && !scenes.length) {
+    heard = text;
+    tell(text);
+  }
+  if (!scenes.length) {
+    $('turn').dataset.side = sideNow();
+    $('check').hidden = !inCheck();
+  }
+  $('lastmove').hidden = last === undefined;
+  if (last !== undefined) put_('lastmove', `${square(last & 63)}–${square((last >> 6) & 63)}`);
+  $('clocks').hidden = !g.clock;
+  if (g.clock) put_('clocks', `${SIDES[0]} ${clockText(0)} · ${SIDES[1]} ${clockText(1)}`);
+  put_('foe', g.two ? say('twoPlayers') : LEVEL_NAMES[g.level]);
+  put_('tip', !idle ? '' : promo ? say('promote') : sel !== null ? say('tipLand') : say(inCheck() ? 'tipCheck' : 'tipPiece'));
+  const reads = [g.list.length, sel, at, idle].join();
+  if (reads !== told) {
+    told = reads;
+    readOut(idle);
+  }
 }
+
 function gameOptions(row) {
-  const pick_ = (key, n) => { opt[key] = n; saved.set('options', opt); };
-  row(say('optFights'), [say('fightsFull'), say('fightsShort'), say('fightsNone')], opt.fights ?? (calm() ? 1 : 0), n => pick_('fights', n)); row(say('optSigns'), [say('off'), say('on')], opt.signs, n => pick_('signs', n)); row(say('optLetters'), [say('off'), say('on')], opt.letters, n => pick_('letters', n));
+  const pick_ = (key, n) => {
+    opt[key] = n;
+    saved.set('options', opt);
+  };
+  row(say('optFights'), [say('fightsFull'), say('fightsShort'), say('fightsNone')], opt.fights ?? (calm() ? 1 : 0), n =>
+    pick_('fights', n),
+  );
+  row(say('optSigns'), [say('off'), say('on')], opt.signs, n => pick_('signs', n));
+  row(say('optLetters'), [say('off'), say('on')], opt.letters, n => pick_('letters', n));
 }

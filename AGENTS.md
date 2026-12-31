@@ -1,5 +1,6 @@
 # For agents (and people) who change this game
 
+- `npm run tidy` after editing: one statement on each line. It proves that the program stays the same.
 - `npm run build` after every change in `src/`. Never edit `index.html`.
 - Before a push: `npm test` and `npm run coverage`. After a change to the rules also `npm run mutation -- src/<file>.js`. After a change to the page also `npm run browser`. GitHub runs all four on every push.
 - Rules (everything under coverage in `package.json`) stay at 100% coverage. They touch no page.

@@ -2,7 +2,30 @@
 // Joints: tp ty tr, the trunk forward, turned and sideways; hp hy hr, the head; hs, its size. ra rs re, the right arm raised
 // forward, spread, and bent at the elbow; la ls le the left. rl rk ll lk, the legs forward and the knees. ip, the tool tipped;
 // tool, 1 while it is in the hand; mane, the hobby-horse's head tipped down; door, how far a tower stands open.
-export const REST = { tp: 0, ty: 0, tr: 0, hp: 0, hy: 0, hr: 0, hs: 1, ra: 18, rs: 14, re: 38, la: 8, ls: 14, le: 16, rl: 0, rk: 0, ll: 0, lk: 0, ip: 0, tool: 1, mane: 0, door: 0 };
+export const REST = {
+  tp: 0,
+  ty: 0,
+  tr: 0,
+  hp: 0,
+  hy: 0,
+  hr: 0,
+  hs: 1,
+  ra: 18,
+  rs: 14,
+  re: 38,
+  la: 8,
+  ls: 14,
+  le: 16,
+  rl: 0,
+  rk: 0,
+  ll: 0,
+  lk: 0,
+  ip: 0,
+  tool: 1,
+  mane: 0,
+  door: 0,
+};
+
 // Where the whole body is: x across, z forward and y up in squares; yaw, lean (forward) and roll of all of it; wide, tall and
 // size; gait, how hard it walks; shiver, how hard it shakes; show, 1 while it is there.
 export const PLACE = { x: 0, y: 0, z: 0, yaw: 0, lean: 0, roll: 0, wide: 1, tall: 1, size: 1, gait: 0, shiver: 0, show: 1 };
