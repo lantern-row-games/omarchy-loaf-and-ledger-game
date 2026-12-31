@@ -1,16 +1,25 @@
+# Runs every test on every push: unit tests, coverage, all browser checks, and the mutation tests in parts side by side.
 name: Tests
 
 on:
   push:
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
     name: Unit tests, 100% coverage
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      parts: ${{ steps.parts.outputs.parts }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -20,10 +29,49 @@ jobs:
         run: npm test
       - name: Coverage must stay at 100% (lines, branches, functions)
         run: npm run coverage
+      - name: Into how many parts the mutation run is split ("mutationParts" in package.json)
+        id: parts
+        run: |
+          node -p "const n = require('./package.json').mutationParts ?? 1; 'parts=' + JSON.stringify(Array.from({ length: n }, (_, i) => i + 1 + '/' + n))" >> "$GITHUB_OUTPUT"
+
+  browser:
+    name: Browser checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: game
+    env:
+      PLAYWRIGHT_MCP_CONFIG: ${{ github.workspace }}/browser.json
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: game
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: three.js as Omarchy ships it, a browser that draws without a graphics card, and Chinese letters
+        run: |
+          curl -sfL --retry 3 -o ../three.min.js https://raw.githubusercontent.com/omacom/omarchy/c0da9f75b3e7919fde4f67bcbe39e7a17f9ed0d0/default/games/vibes/three.min.js
+          echo "c42075bf2cfe20f15be5659c2fd8993ed631ff0a513ef3bbfad09ad0c7c13f1c  ../three.min.js" | sha256sum -c
+          echo '{ "browser": { "launchOptions": { "headless": true, "args": ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] } } }' > ../browser.json
+          npm install --global --no-audit --no-fund @playwright/cli@0.1.27
+          sudo apt-get install -y --no-install-recommends fonts-noto-cjk fonts-jetbrains-mono > /dev/null
+      - name: Play the game in a headless browser
+        run: npm run browser
+        env:
+          THRIFT: 8
 
   mutation:
-    name: Mutation score must stay at 100%
+    name: Mutation score must stay at 100% (${{ matrix.part }})
+    needs: test
+    # A private repository pays for its minutes, so there this long job runs only when it is started by hand.
+    if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.test.outputs.parts) }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -31,3 +79,6 @@ jobs:
           node-version: 24
       - name: Mutation tests (StrykerJS in a throwaway folder)
         run: npm run mutation
+        env:
+          PART: ${{ matrix.part }}
+          JOBS: 4

@@ -5,6 +5,7 @@
 //   node scripts/mutation.mjs <folder with Stryker installed> [jobs] [files...]
 // The tests of a file run one after the other, in the order given, until one notices: put the quick ones first.
 // While the file named by HOLD exists, no new change is tried: a way to pause a long run.
+// PART=2/6 tries only the second sixth of the changes, so that several computers can share a run.
 // "mutation" in package.json says which tests go with which file; the first run is with nothing changed.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -48,7 +49,8 @@ for (const [file, tests] of Object.entries(plan)) {
   for (const m of mutants) if (m.status === 'Ignored') count.ignored++; else queue.push({ file, source, tests, limits, m });
 }
 fs.rmSync(clean, { recursive: true });
-const total = queue.length; console.log(`${total} changes to try, ${jobs} at a time`);
+const [part, parts] = (process.env.PART ?? '1/1').split('/').map(Number), all = queue.length; queue.splice(0, all, ...queue.filter((_, i) => i % parts === part - 1));
+const total = queue.length; console.log(`${total} changes to try${parts > 1 ? ` (part ${part} of ${parts}, ${all} in all)` : ''}, ${jobs} at a time`);
 queue.reverse();
 await Promise.all(Array.from({ length: Number(jobs) }, async () => {
   const dir = copy();
