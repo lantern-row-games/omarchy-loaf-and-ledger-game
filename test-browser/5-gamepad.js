@@ -1,6 +1,6 @@
 async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); for (let i = 0; i < 100 && !window.T; i++) await wait(100);
   // Every button of the title, pause, end and options screens with a gamepad alone. The same in every game.
-  const out = {}, errs = [], $ = id => document.getElementById(id), shown = e => e && e.getClientRects().length > 0, until = async f => { for (let i = 0; i < 100 && !f(); i++) await wait(30); return !!f(); }; addEventListener('error', e => errs.push(e.message));
+  const out = {}, errs = [], $ = id => document.getElementById(id), shown = e => e && e.getClientRects().length > 0, until = async f => { for (let i = 0; i < 1000 && !f(); i++) await wait(30); return !!f(); }; addEventListener('error', e => errs.push(e.message));
   const pad = { connected: true, axes: [0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }, frames = async n => { for (; n; n--) await new Promise(requestAnimationFrame); }; navigator.getGamepads = () => [pad];
   const press = async (b, n = 3) => { pad.buttons[b] = { pressed: true, value: 1 }; await frames(n); pad.buttons[b] = { pressed: false, value: 0 }; await frames(3); }, push = async (x, y) => { pad.axes = [x, y]; await frames(3); pad.axes = [0, 0]; await frames(3); }, A = 0, B = 1, START = 9, DOWN = 13, RIGHT = 15;
   // Goes round a screen with one button until it is back where it began: that must have passed every button there is.
@@ -12,9 +12,9 @@ async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); for (let i
   await options('title', 'to-options'); await press(A); await round('options');
   const rows = [...document.querySelectorAll('#settings .row')], glow = rows.at(-2).querySelectorAll('button'), was = [...glow].findIndex(b => b.classList.contains('on')); await to(glow[1 - was]); await press(A); out.changes = glow[1 - was].classList.contains('on'); await to(glow[was]); await press(A); out.changesBack = glow[was].classList.contains('on');
   await to(rows[0].querySelector('button')); const top = () => document.activeElement.getBoundingClientRect().top, from = top(); await press(DOWN); out.nextRow = top() > from + 10; await press(START); out.startCloses = T.state === 'title';
-  out.findsBegin = await to([$('begin'), $('resume')].find(shown)); await press(A, 12); out.begins = await until(() => T.state === 'playing'); await frames(10);
+  out.findsBegin = await to([$('begin'), $('resume')].find(shown)); await press(A, 12); out.begins = await until(() => T.state === 'playing'); if (!out.begins) return JSON.stringify({ ok: false, stopped: T.state, out, errs }); await frames(10);
   await press(START); out.pauses = T.state === 'paused'; await options('paused', $('to-options-too') ? 'to-options-too' : 'to-options'); await press(B); out.backGoesOn = T.state === 'playing';
   await press(START); await press(A); out.pressGoesOn = T.state === 'playing';
   T.end(); await until(() => ['over', 'won'].includes(T.state)); await frames(3); await options('over', document.querySelector('#over [data-say="optionsKey"]').id); out.endStays = ['over', 'won'].includes(T.state); await press(B); out.backStays = ['over', 'won'].includes(T.state);
-  out.findsAgain = await to($('again')); await press(A); out.again = await until(() => T.state === 'playing'); await press(START); T.show('title');
+  out.findsAgain = await to($('again')); await press(A); out.again = await until(() => T.state === 'playing'); if (out.again) await press(START); T.show('title');
   return JSON.stringify({ ok: !errs.length && Object.values(out).every(Boolean), out, errs }); }

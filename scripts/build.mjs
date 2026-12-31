@@ -9,7 +9,7 @@ import fs from 'node:fs';
 const root = new URL('../', import.meta.url), read = name => fs.readFileSync(new URL(name, root), 'utf8');
 const page = read('src/page.html').replace(/^\/\/ @include (\S+)\n/gm, (_, name) => read(`src/${name}`).replace(/^import .*\n/gm, '').replace(/^export /gm, '').replace(/'@file (\S+)'/g, (_, file) => `'${fs.readFileSync(new URL(`src/${file}`, root), 'base64')}'`));
 
-new Function(/<script type="module">([\s\S]*)<\/script>/.exec(page)[1]);     // throws if the parts don't fit together, such as two using one name
+new Function(`'use strict'; { ${/<script type="module">([\s\S]*)<\/script>/.exec(page)[1]}\n}`);     // throws if the parts don't fit together, such as two using one name: two functions, too, in a strict block
 
 if (process.argv.includes('--check')) {
   if (read('index.html') !== page) { console.error('index.html is out of date: run `npm run build`'); process.exit(1); }
