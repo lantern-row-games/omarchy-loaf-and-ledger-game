@@ -97,9 +97,14 @@ test('pawns a step from the last row, a saving run of checks, and passing only o
   assert.equal(sum([6, 7].map(depth => mind.look(at('6k1/5p1p/6p1/4Q3/8/8/rr5P/7K w - - 0 1'), depth))), 1493363125);
   assert.equal(found('3r2k1/pp3ppp/2n5/8/8/2N5/PP3PPP/3R2K1 w - - 0 1', { ms: 30 }), 'Rxd8+ 18 7 32501');
 });
-test('a look starts with nothing left over from the one before', () => {
-  mind.look(at('rnbqkbnr/1ppppp1p/p7/6p1/7P/N7/PPPPPPP1/R1BQKBNR w KQkq - 0 3'), 5);
-  assert.equal(mind.look(at('rnbqkbnr/1ppppp1p/p7/6p1/6PP/N7/PPPPPP2/R1BQKBNR b KQkq g3 0 3'), 5), -17);
+test('time that runs out during the very first move of a look changes nothing', () => {
+  for (let calls = 2; calls < 14; calls++) { let t = 0; assert.ok(rules.legal(at(all[1])).includes(chessMind(rules, () => ++t < calls ? 0 : 1e9).think(at(all[1]), { ms: 100 }).move)); }
+});
+test('no look is begun once a little over half the time has gone', () => {
+  let t = 0; assert.equal(chessMind(rules, () => t++ ? 100 * 0.55 : 0).think(at(START), { ms: 100 }).depth, 0);
+});
+test('a look starts with nothing left over from the ones before', () => {
+  const fresh = chessMind(rules, frozen); assert.equal(sum(wander(6, 30, 8).map(p => fresh.look(p, 5))), 1295815189);
 });
 test('with two moves it still thinks', () => assert.equal(found('k7/8/8/8/8/8/8/K6r w - - 0 1', { level: 2 }), 'Kb2 -571 4 548'));
 test('the book knows openings, all of them legal, and stops when the game leaves it', () => {
