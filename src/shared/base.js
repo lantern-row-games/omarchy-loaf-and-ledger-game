@@ -120,13 +120,15 @@ const keyBinding = event => {
   const key = event.key.toLowerCase();
   return /^[a-z/?]$/.test(key) ? key : event.code;
 };
+// What the player changed: see binds.js. The game hears the keys it was written with, whatever was pressed.
+let binds = keepBinds(saved.get('binds', null), ACTIONS);
 const _held = new Map(), _pressed = new Set(), _stepPressed = new Set();
 let _inStep = false;
 const isHeld = action => [..._held.values()].some(key => ACTIONS[action].includes(key));
 const wasPressed = action => ACTIONS[action].some(key => (_inStep ? _stepPressed : _pressed).has(key));
 addEventListener('keydown', event => {
   if (event.ctrlKey || event.metaKey || event.altKey || (event.target.closest?.('button, select, textarea') && ['Enter', 'Space', 'Tab'].includes(event.code))) return;   // that key is for the browser, or for the button in focus
-  const key = (event.repeat && _held.get(event.code)) || keyBinding(event);
+  const key = (event.repeat && _held.get(event.code)) || gameKey(ACTIONS, binds, keyBinding(event)); if (key === null) return;
   if (Object.values(ACTIONS).flat().includes(key)) event.preventDefault();
   const moving = ['left', 'right', 'up', 'down'].some(action => ACTIONS[action].includes(key));
   if (!event.repeat || (KEY_REPEAT && moving)) { _pressed.add(key); _stepPressed.add(key); }
@@ -140,11 +142,13 @@ addEventListener('blur', () => _held.clear());
 // A gamepad presses the keys PAD gives for its buttons, and the arrows for its stick. On the screens around the
 // game it goes from button to button instead: see _menu in aid.js. What is held as one gives way to the other
 // counts as held, not as pressed: the A that starts a round is not its first move.
+const CROSS = { 12: 'ArrowUp', 13: 'ArrowDown', 14: 'ArrowLeft', 15: 'ArrowRight' }, BUTTON_MAP = { 0: 'Space', 9: 'Escape', ...CROSS, ...PAD };
 let _padHeld = new Set(), _padMenu = true;
 function _readPad() {
   let pads = []; try { pads = [...navigator.getGamepads()]; } catch {}
-  const menu = state !== 'playing', fixed = { 9: 'Escape', 12: 'ArrowUp', 13: 'ArrowDown', 14: 'ArrowLeft', 15: 'ArrowRight' };
-  const now = padKeys(pads, menu ? { ...PAD, ...fixed, 0: 'press', 1: 'back' } : { 0: 'Space', ...fixed, ...PAD }), fresh = menu === _padMenu ? [...now].filter(key => !_padHeld.has(key)) : [];
+  if (_padGrab(pads)) return;                              // the button belongs to the page that sets up the controls
+  const menu = state !== 'playing', mine = buttonsFor(ACTIONS, BUTTON_MAP, binds);
+  const now = padKeys(pads, menu ? { 9: 'Escape', ...mine, ...CROSS, 0: 'press', 1: 'back' } : mine), fresh = menu === _padMenu ? [...now].filter(key => !_padHeld.has(key)) : [];
   _padMenu = menu;
   if (menu) fresh.forEach(_menu); else for (const key of fresh) { _pressed.add(key); _stepPressed.add(key); }
   for (const key of now) _held.set(`pad ${key}`, key);
