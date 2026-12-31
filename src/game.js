@@ -32,7 +32,7 @@ function work(job) {
 }
 
 const threadSource = () => `${chessRules}\n${chessMind}\nconst rules = chessRules(); let mind = null;\n${work}`;
-let g = null;
+let game = null;
 let at = 12;
 let sel = null;
 let hint = null;
@@ -40,16 +40,16 @@ let promo = null;
 let moving = true;
 let told = '';
 let drawn = '';
-const flipped = () => !g.two && g.me === 1;
-const mine = () => match.mine(g);
-const sideNow = () => match.turn(g);
+const flipped = () => !game.two && game.me === 1;
+const mine = () => match.mine(game);
+const sideNow = () => match.turn(game);
 const how = () => FIGHT[opt.fights ?? (calm() ? 1 : 0)];
 function build() {
   buildStage();
 }
 
 const keep = () => {
-  if (!FIXED_SEED) saved.set('state', saveOf(g));
+  if (!FIXED_SEED) saved.set('state', saveOf(game));
 };
 
 function reset() {
@@ -58,7 +58,7 @@ function reset() {
   rushing = finished = false;
   view.to = null;
   const old = savedGame();
-  g = (!fresh && old) || match.begin({ two: opt.two, level: opt.level, me: opt.side, clock: CLOCKS[opt.clock] });
+  game = (!fresh && old) || match.begin({ two: opt.two, level: opt.level, me: opt.side, clock: CLOCKS[opt.clock] });
   fresh = false;
   score = 0;
   at = flipped() ? 52 : 12;
@@ -74,9 +74,9 @@ function nextTurn() {
   rushing = false;
 }
 
-const inCheck = () => rules.check(g.p, g.p.white);
+const inCheck = () => rules.check(game.p, game.p.white);
 function over() {
-  const end = match.verdict(g);
+  const end = match.verdict(game);
   if (!end) return false;
   const { winner, why } = end;
   finished = true;
@@ -86,75 +86,80 @@ function over() {
   else herald(says, 2.2);
   step(0, null, () => {
     rushing = false;
-    const detail = say('after', { why: says, n: Math.ceil(g.list.length / 2) });
+    const detail = say('after', { why: says, n: Math.ceil(game.list.length / 2) });
     if (winner === null) finish(0, say('drawn'), detail);
-    else finish(g.two || winner === g.me ? 1 : -1, g.two ? winsTitle(winner) : say(winner === g.me ? 'victory' : 'defeat'), detail);
+    else
+      finish(
+        game.two || winner === game.me ? 1 : -1,
+        game.two ? winsTitle(winner) : say(winner === game.me ? 'victory' : 'defeat'),
+        detail,
+      );
   });
   return true;
 }
 
 // Plays a move and stages it: the walk, the fight, and whatever else comes with it.
 function commit(m) {
-  const taken = [...g.p.b];
-  const what = match.play(g, m);
+  const taken = [...game.p.b];
+  const what = match.play(game, m);
   const { from, to, kind, side, victim, passing, castles, promotion } = what;
-  const a = actors.get(from);
-  const v = victim ? actors.get(victim.at) : null;
+  const actor = actors.get(from);
+  const loser = victim ? actors.get(victim.at) : null;
   const style = how();
   sel = hint = promo = null;
   $('promote').hidden = true;
   tell(spokenMove(what));
   actors.delete(from);
-  if (v) actors.delete(victim.at);
-  a.sq = to;
-  actors.set(to, a);
+  if (loser) actors.delete(victim.at);
+  actor.sq = to;
+  actors.set(to, actor);
   taken[from] = 0;
   sound(300, 0.05, 'triangle', 380, 0.1);
-  if (!v) walk(a, wayRound(taken, from, to));
+  if (!loser) walk(actor, wayRound(taken, from, to));
   else if (style === 'none') {
     const dir = approach(taken, from, victim.at);
-    walk(a, wayTo(taken, from, victim.at, dir));
+    walk(actor, wayTo(taken, from, victim.at, dir));
     let start;
     step(
       0.3,
       k => {
-        start ??= { ...v.at };
-        v.at = { ...start, size: 1 - k * 0.95, y: 0.4 * k };
+        start ??= { ...loser.at };
+        loser.at = { ...start, size: 1 - k * 0.95, y: 0.4 * k };
       },
       () => {
         if (!rushing) {
-          puff(X(victim.at), 0.5, Z(victim.at), 40, v.side);
+          puff(X(victim.at), 0.5, Z(victim.at), 40, loser.side);
           cue('pop');
         }
-        leave(v);
-        bench(v.kind, v.side);
+        leave(loser);
+        bench(loser.kind, loser.side);
       },
     );
-    walk(a, [
+    walk(actor, [
       { x: (victim.at % 8) - dir.x, y: (victim.at >> 3) - dir.y },
       { x: to % 8, y: to >> 3 },
     ]);
   } else {
     const dir = approach(taken, from, victim.at);
-    walk(a, wayTo(taken, from, victim.at, dir));
-    actors.set(-1, v); // still on the stage, on no square
-    fighting(a, v, victim.at, dir, style, () => actors.delete(-1));
+    walk(actor, wayTo(taken, from, victim.at, dir));
+    actors.set(-1, loser); // still on the stage, on no square
+    fighting(actor, loser, victim.at, dir, style, () => actors.delete(-1));
     if (passing)
-      walk(a, [
+      walk(actor, [
         { x: victim.at % 8, y: victim.at >> 3 },
         { x: to % 8, y: to >> 3 },
       ]);
   }
-  turnHome(a);
+  turnHome(actor);
   if (castles) {
     const rook = actors.get(castles.from);
     actors.delete(castles.from);
     rook.sq = castles.to;
     actors.set(castles.to, rook);
     castling(rook, castles.from, castles.to);
-    highFive(a, rook);
+    highFive(actor, rook);
   }
-  if (promotion) promoting(a, promotion, to);
+  if (promotion) promoting(actor, promotion, to);
   step(0, null, () => {
     nextTurn();
     if (over()) return;
@@ -189,14 +194,14 @@ const standing = () =>
     [
       $('turn').textContent,
       inCheck() && say('check'),
-      g.list.length && say('lastWas', { from: square(g.list.at(-1) & 63), to: square((g.list.at(-1) >> 6) & 63) }),
-      g.clock && say('timeLeft', { a: SIDES[0], x: clockText(0), b: SIDES[1], y: clockText(1) }),
+      game.list.length && say('lastWas', { from: square(game.list.at(-1) & 63), to: square((game.list.at(-1) >> 6) & 63) }),
+      game.clock && say('timeLeft', { a: SIDES[0], x: clockText(0), b: SIDES[1], y: clockText(1) }),
       ...[0, 1].map(side =>
         say('stand', {
           who: SIDES[side],
           list: listed(
             [6, 5, 4, 3, 2, 1].flatMap(kind =>
-              [...g.p.b.keys()].filter(s => g.p.b[s] === (kind | (side ? 0 : 8))).map(s => `${PIECES[kind]} ${square(s)}`),
+              [...game.p.b.keys()].filter(s => game.p.b[s] === (kind | (side ? 0 : 8))).map(s => `${PIECES[kind]} ${square(s)}`),
             ),
             LANG,
           ),
@@ -206,13 +211,13 @@ const standing = () =>
     LANG,
   );
 function readOut(idle) {
-  const froms = new Set(g.moves.map(m => m & 63));
+  const froms = new Set(game.moves.map(m => m & 63));
   const lands = new Set(sel === null ? [] : open().map(m => (m >> 6) & 63));
   mirror(
     say('board'),
     Array.from({ length: 64 }, (_, i) => {
       const s = seen(i);
-      const v = g.p.b[s];
+      const v = game.p.b[s];
       return listed(
         [
           square(s),
@@ -234,12 +239,12 @@ function readOut(idle) {
 
 const resting = () => state === 'playing' && !moving && !fight;
 // Choosing a move: a piece, then where it goes, then, at the far end, what the pawn becomes.
-const open = () => (sel === null ? [] : g.moves.filter(m => (m & 63) === sel));
+const open = () => (sel === null ? [] : game.moves.filter(m => (m & 63) === sel));
 function press(s) {
   const list = open().filter(m => ((m >> 6) & 63) === s);
   if (list.length === 1) return commit(list[0]);
   if (list.length) return askPromotion(s);
-  const v = g.p.b[s];
+  const v = game.p.b[s];
   const own = v && (v >> 3 ? 0 : 1) === sideNow();
   if (own && s !== sel) {
     sel = s;
@@ -291,20 +296,20 @@ function promoteTo(k) {
 
 function undo() {
   hush();
-  const n = match.undo(g);
+  const n = match.undo(game);
   if (!n) return void sound(150, 0.09, 'triangle', 110, 0.12);
   scenes = [];
   rushing = finished = false;
   view.to = null;
   layout();
   nextTurn();
-  if (g.list.length) keep();
+  if (game.list.length) keep();
   else saved.remove_('state');
   sound(400, 0.1, 'triangle', 280, 0.12);
   tell(say('undone', { n }));
 }
 
-const think = (job, done) => ask({ p: g.p, past: g.past, list: g.list, seed: 1 + Math.floor(random() * 1e9), ...job }, done);
+const think = (job, done) => ask({ p: game.p, past: game.past, list: game.list, seed: 1 + Math.floor(random() * 1e9), ...job }, done);
 function askHint() {
   if (waiting || answer) return;
   think({ level: 3, ms: 700 }, r => {
@@ -312,7 +317,7 @@ function askHint() {
     sel = hint & 63;
     at = (hint >> 6) & 63;
     sound(880, 0.1, 'triangle', 990, 0.1);
-    urge(say('hintSays', { piece: PIECES[g.p.b[sel] & 7], from: square(sel), to: square(at) }));
+    urge(say('hintSays', { piece: PIECES[game.p.b[sel] & 7], from: square(sel), to: square(at) }));
   });
 }
 
@@ -362,13 +367,14 @@ function update(dt) {
   }
   hear();
   if (scenes.length) return;
-  if (match.pass(g, dt)) {
+  if (match.pass(game, dt)) {
     hush();
     over();
     return;
   }
   if (!mine()) {
-    if (!waiting && !answer) think({ level: g.level, book: g.level > 0 }, r => commit(g.moves.includes(r.move) ? r.move : g.moves[0]));
+    if (!waiting && !answer)
+      think({ level: game.level, book: game.level > 0 }, r => commit(game.moves.includes(r.move) ? r.move : game.moves[0]));
     return;
   }
   const dc = (wasPressed('right') ? 1 : 0) - (wasPressed('left') ? 1 : 0);
@@ -401,9 +407,9 @@ function update(dt) {
   }
 }
 
-const pausesAway = () => !!g?.clock; // a clock never runs while the player is in another window
+const pausesAway = () => !!game?.clock; // a clock never runs while the player is in another window
 const clockText = side => {
-  const t = Math.ceil(g.time[side]);
+  const t = Math.ceil(game.time[side]);
   return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
 };
 
@@ -414,7 +420,7 @@ function draw(dt) {
   const playing = state === 'playing';
   const stirring = drawStage(state === 'paused' || state === 'options' || state === 'help' ? 0 : dt);
   const idle = playing && mine() && !scenes.length && !finished;
-  const now = [g.list.length, sel, hint, promo?.to, at, idle, state].join();
+  const now = [game.list.length, sel, hint, promo?.to, at, idle, state].join();
   moving = stirring || now !== drawn || view.k > 0;
   drawn = now;
   shadows(stirring || !calm() || now !== told || !playing);
@@ -426,11 +432,11 @@ function draw(dt) {
       m.position.z = Z(s);
     }
   };
-  const last = g.list.at(-1);
+  const last = game.list.at(-1);
   const lands = idle ? [...new Set(open().map(m => (m >> 6) & 63))] : [];
-  const quiet = lands.filter(s => !g.p.b[s] && !(s === g.p.ep && (g.p.b[sel] & 7) === 1));
+  const quiet = lands.filter(s => !game.p.b[s] && !(s === game.p.ep && (game.p.b[sel] & 7) === 1));
   const takes = lands.filter(s => !quiet.includes(s));
-  const king = idle && inCheck() ? [...g.p.b].indexOf(6 | (g.p.white ? 8 : 0)) : null;
+  const king = idle && inCheck() ? [...game.p.b].indexOf(6 | (game.p.white ? 8 : 0)) : null;
   marks.last.forEach((m, i) => lay(m, last === undefined || scenes.length ? null : i ? (last >> 6) & 63 : last & 63));
   marks.dots.forEach((m, i) => lay(m, quiet[i]));
   marks.takes.forEach((m, i) => lay(m, takes[i]));
@@ -444,7 +450,7 @@ function draw(dt) {
   }
   document.body.classList.toggle('playing', playing);
   if (heraldTimer > 0 && (heraldTimer -= dt) <= 0) $('herald').classList.remove('show');
-  const text = say(g.two ? 'turnOf' : mine() ? 'yourTurn' : 'thinks', { who: SIDES[sideNow()] });
+  const text = say(game.two ? 'turnOf' : mine() ? 'yourTurn' : 'thinks', { who: SIDES[sideNow()] });
   if (!scenes.length) put_('turn', text);
   if (!playing) heard = '';
   else if (heard !== text && !scenes.length) {
@@ -457,11 +463,11 @@ function draw(dt) {
   }
   $('lastmove').hidden = last === undefined;
   if (last !== undefined) put_('lastmove', `${square(last & 63)}–${square((last >> 6) & 63)}`);
-  $('clocks').hidden = !g.clock;
-  if (g.clock) put_('clocks', `${SIDES[0]} ${clockText(0)} · ${SIDES[1]} ${clockText(1)}`);
-  put_('foe', g.two ? say('twoPlayers') : LEVEL_NAMES[g.level]);
+  $('clocks').hidden = !game.clock;
+  if (game.clock) put_('clocks', `${SIDES[0]} ${clockText(0)} · ${SIDES[1]} ${clockText(1)}`);
+  put_('foe', game.two ? say('twoPlayers') : LEVEL_NAMES[game.level]);
   put_('tip', !idle ? '' : promo ? say('promote') : sel !== null ? say('tipLand') : say(inCheck() ? 'tipCheck' : 'tipPiece'));
-  const reads = [g.list.length, sel, at, idle].join();
+  const reads = [game.list.length, sel, at, idle].join();
   if (reads !== told) {
     told = reads;
     readOut(idle);

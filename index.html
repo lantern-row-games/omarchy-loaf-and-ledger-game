@@ -2587,7 +2587,7 @@ function chessRules() {
   // The position a line of FEN describes.
   function position(text) {
     const [rows, turn, rights, ep, halfmove = 0, fullmove = '1'] = text.split(' ');
-    const p = {
+    const position = {
       b: new Int8Array(64),
       id: new Int8Array(64).fill(-1),
       white: turn === 'w',
@@ -2602,22 +2602,22 @@ function chessRules() {
       if (c === '/') s -= 16;
       else if (c <= '8') s += +c;
       else {
-        p.b[s] = LETTERS.indexOf(c.toUpperCase()) | (c === c.toUpperCase() ? 8 : 0);
-        p.id[s++] = id++;
+        position.b[s] = LETTERS.indexOf(c.toUpperCase()) | (c === c.toUpperCase() ? 8 : 0);
+        position.id[s++] = id++;
       }
     }
-    for (const c of rights) if (c !== '-') p.castle |= 1 << 'KQkq'.indexOf(c);
-    if (ep !== '-') p.ep = 'abcdefgh'.indexOf(ep[0]) + 8 * (ep[1] - 1);
-    return p;
+    for (const c of rights) if (c !== '-') position.castle |= 1 << 'KQkq'.indexOf(c);
+    if (ep !== '-') position.ep = 'abcdefgh'.indexOf(ep[0]) + 8 * (ep[1] - 1);
+    return position;
   }
 
-  function fen(p) {
+  function fen(position) {
     let out = '';
     for (let rank = 7; rank >= 0; rank--) {
       let empty = 0;
       for (let file = 0; file < 8; file++) {
         const s = rank * 8 + file;
-        if (!p.b[s]) {
+        if (!position.b[s]) {
           empty++;
           continue;
         }
@@ -2625,46 +2625,46 @@ function chessRules() {
           out += empty;
           empty = 0;
         }
-        out += whiteAt(p, s) ? LETTERS[kindAt(p, s)] : LETTERS[kindAt(p, s)].toLowerCase();
+        out += whiteAt(position, s) ? LETTERS[kindAt(position, s)] : LETTERS[kindAt(position, s)].toLowerCase();
       }
       if (empty) out += empty;
       if (rank) out += '/';
     }
-    out += p.white ? ' w ' : ' b ';
-    if (!p.castle) out += '-';
+    out += position.white ? ' w ' : ' b ';
+    if (!position.castle) out += '-';
     [...'KQkq'].forEach((c, i) => {
-      if (p.castle & (1 << i)) out += c;
+      if (position.castle & (1 << i)) out += c;
     });
-    return `${out} ${p.ep === -1 ? '-' : squareName(p.ep)} ${p.halfmove} ${p.fullmove}`;
+    return `${out} ${position.ep === -1 ? '-' : squareName(position.ep)} ${position.halfmove} ${position.fullmove}`;
   }
 
   // What makes two positions the same for repetition: an en passant square counts only where the capture is legal.
-  function key(p) {
-    const ep = legal(p).some(m => to(m) === p.ep && kindAt(p, from(m)) === PAWN) ? p.ep : -1;
-    return fen({ ...p, ep })
+  function key(position) {
+    const ep = legal(position).some(m => to(m) === position.ep && kindAt(position, from(m)) === PAWN) ? position.ep : -1;
+    return fen({ ...position, ep })
       .split(' ')
       .slice(0, 4)
       .join(' ');
   }
 
-  function attacked(p, s, side) {
-    const b = p.b;
+  function attacked(position, s, side) {
+    const board = position.b;
     const x = s % 8;
     const y = s >> 3;
     const mine = side ? 8 : 0;
     const py = y + (side ? -1 : 1);
-    if (x > 0 && b[py * 8 + x - 1] === (PAWN | mine)) return true; // off the board reads as nothing
-    if (x < 7 && b[py * 8 + x + 1] === (PAWN | mine)) return true;
+    if (x > 0 && board[py * 8 + x - 1] === (PAWN | mine)) return true; // off the board reads as nothing
+    if (x < 7 && board[py * 8 + x + 1] === (PAWN | mine)) return true;
     for (let dx = -2; dx <= 2; dx++)
       for (let dy = -2; dy <= 2; dy++) {
         if (Math.abs(dx * dy) !== 2 || !inside(x + dx, y + dy)) continue;
-        if (b[(y + dy) * 8 + x + dx] === (KNIGHT | mine)) return true;
+        if (board[(y + dy) * 8 + x + dx] === (KNIGHT | mine)) return true;
       }
     for (let dx = -1; dx <= 1; dx++)
       for (let dy = -1; dy <= 1; dy++) {
         if (!dx && !dy) continue;
         for (let d = 1; inside(x + dx * d, y + dy * d); d++) {
-          const piece = b[(y + dy * d) * 8 + x + dx * d];
+          const piece = board[(y + dy * d) * 8 + x + dx * d];
           if (!piece) continue;
           const kind = piece & 7;
           if (
@@ -2677,15 +2677,15 @@ function chessRules() {
       }
     return false;
   }
-  function check(p, side) {
-    const s = p.b.indexOf(KING | (side ? 8 : 0));
-    return s < 0 || attacked(p, s, !side);
+  function check(position, side) {
+    const s = position.b.indexOf(KING | (side ? 8 : 0));
+    return s < 0 || attacked(position, s, !side);
   }
-  function insufficient(p) {
+  function insufficient(position) {
     let minors = 0;
     let bishopsColor = -1;
     let bishopsOnly = true;
-    for (const [s, piece] of p.b.entries()) {
+    for (const [s, piece] of position.b.entries()) {
       const k = piece & 7;
       if (k === PAWN || k === ROOK || k === QUEEN) return false;
       if (k === KNIGHT) {
@@ -2702,86 +2702,86 @@ function chessRules() {
     return minors <= 1 || bishopsOnly;
   }
 
-  function after(p, m) {
-    const f = from(m);
-    const t = to(m);
+  function after(position, m) {
+    const origin = from(m);
+    const target = to(m);
     const promo = promotion(m);
-    const b = new Int8Array(p.b);
-    const id = p.id ? new Int8Array(p.id) : null;
-    const piece = p.b[f];
+    const board = new Int8Array(position.b);
+    const id = position.id ? new Int8Array(position.id) : null;
+    const piece = position.b[origin];
     const kind = piece & 7;
     const white = piece >> 3 === 1;
     const shift = (a, c) => {
-      b[c] = b[a];
-      b[a] = 0;
+      board[c] = board[a];
+      board[a] = 0;
       if (id) {
         id[c] = id[a];
         id[a] = -1;
       }
     };
     const clear = s => {
-      b[s] = 0;
+      board[s] = 0;
       if (id) id[s] = -1;
     };
-    if (kind === PAWN && t === p.ep) clear(t + (white ? -8 : 8));
-    shift(f, t);
-    if (kind === KING && Math.abs(t - f) === 2) shift(t - f === 2 ? f + 3 : f - 4, (f + t) / 2);
-    if (promo) b[t] = promo | (white ? 8 : 0);
-    let castle = p.castle;
+    if (kind === PAWN && target === position.ep) clear(target + (white ? -8 : 8));
+    shift(origin, target);
+    if (kind === KING && Math.abs(target - origin) === 2) shift(target - origin === 2 ? origin + 3 : origin - 4, (origin + target) / 2);
+    if (promo) board[target] = promo | (white ? 8 : 0);
+    let castle = position.castle;
     if (kind === KING) castle &= white ? ~3 : ~12;
-    if (f === 0 || t === 0) castle &= ~2;
-    if (f === 7 || t === 7) castle &= ~1;
-    if (f === 56 || t === 56) castle &= ~8;
-    if (f === 63 || t === 63) castle &= ~4;
+    if (origin === 0 || target === 0) castle &= ~2;
+    if (origin === 7 || target === 7) castle &= ~1;
+    if (origin === 56 || target === 56) castle &= ~8;
+    if (origin === 63 || target === 63) castle &= ~4;
     return {
-      b,
+      b: board,
       id,
-      white: !p.white,
+      white: !position.white,
       castle,
-      ep: kind === PAWN && Math.abs(t - f) === 16 ? (t + f) / 2 : -1,
-      halfmove: kind === PAWN || p.b[t] ? 0 : p.halfmove + 1,
-      fullmove: p.fullmove + (p.white ? 0 : 1),
+      ep: kind === PAWN && Math.abs(target - origin) === 16 ? (target + origin) / 2 : -1,
+      halfmove: kind === PAWN || position.b[target] ? 0 : position.halfmove + 1,
+      fullmove: position.fullmove + (position.white ? 0 : 1),
     };
   }
 
   // Every move the pieces could make, before asking whether it leaves the mover in check.
-  function candidates(p) {
+  function candidates(position) {
     const out = [];
-    const b = p.b;
-    const white = p.white;
+    const board = position.b;
+    const white = position.white;
     const mine = white ? 8 : 0;
     const add = (f, t) => {
-      if ((b[t] & 7) === KING) return;
-      if ((b[f] & 7) === PAWN && (t >> 3 === 0 || t >> 3 === 7))
+      if ((board[t] & 7) === KING) return;
+      if ((board[f] & 7) === PAWN && (t >> 3 === 0 || t >> 3 === 7))
         out.push(move(f, t, QUEEN), move(f, t, ROOK), move(f, t, BISHOP), move(f, t, KNIGHT));
       else out.push(move(f, t));
     };
-    for (const [f, piece] of b.entries()) {
+    for (const [origin, piece] of board.entries()) {
       if (!piece || (piece & 8) !== mine) continue;
       const kind = piece & 7;
-      const x = f % 8;
-      const y = f >> 3;
+      const x = origin % 8;
+      const y = origin >> 3;
       if (kind === PAWN) {
         const step = white ? 1 : -1;
         const ny = y + step;
-        if (inside(x, ny) && !b[ny * 8 + x]) {
-          add(f, ny * 8 + x);
+        if (inside(x, ny) && !board[ny * 8 + x]) {
+          add(origin, ny * 8 + x);
           // Stryker disable ArithmeticOperator: step is 1 or -1, so 2 * step and 2 / step are the same
-          if (y === (white ? 1 : 6) && !b[(y + 2 * step) * 8 + x]) add(f, (y + 2 * step) * 8 + x);
+          if (y === (white ? 1 : 6) && !board[(y + 2 * step) * 8 + x]) add(origin, (y + 2 * step) * 8 + x);
         }
         // Stryker restore ArithmeticOperator
         for (const dx of [-1, 1])
           if (inside(x + dx, ny)) {
             const t = ny * 8 + x + dx;
-            const target = b[t];
-            if (t === p.ep || (target && (target & 8) !== mine)) add(f, t);
+            const target = board[t];
+            if (t === position.ep || (target && (target & 8) !== mine)) add(origin, t);
           }
       } else if (kind === KNIGHT) {
         for (let dx = -2; dx <= 2; dx++)
           for (let dy = -2; dy <= 2; dy++)
             if (Math.abs(dx * dy) === 2 && inside(x + dx, y + dy)) {
               const t = (y + dy) * 8 + x + dx;
-              if (!b[t] || (b[t] & 8) !== mine) add(f, t);
+              if (!board[t] || (board[t] & 8) !== mine) add(origin, t);
             }
       } else {
         for (let dx = -1; dx <= 1; dx++)
@@ -2789,74 +2789,74 @@ function chessRules() {
             if ((kind === BISHOP && (!dx || !dy)) || (kind === ROOK && dx && dy)) continue;
             for (let d = 1; inside(x + dx * d, y + dy * d); d++) {
               const t = (y + dy * d) * 8 + x + dx * d;
-              if (b[t] && (b[t] & 8) === mine) break;
-              add(f, t);
-              if (b[t] || kind === KING) break;
+              if (board[t] && (board[t] & 8) === mine) break;
+              add(origin, t);
+              if (board[t] || kind === KING) break;
             }
           }
         const home = white ? 4 : 60;
         // Stryker disable ConditionalExpression: only a king at home has the right to castle; the rest saves work
-        if (kind === KING && f === home && !check(p, white)) {
+        if (kind === KING && origin === home && !check(position, white)) {
           // Stryker restore ConditionalExpression
           for (const kingSide of [true, false]) {
             const right = (white ? 1 : 4) * (kingSide ? 1 : 2);
             const dir = kingSide ? 1 : -1;
             const rook = home + (kingSide ? 3 : -4);
-            if (!(p.castle & right)) continue; // the right is gone as soon as the rook is
+            if (!(position.castle & right)) continue; // the right is gone as soon as the rook is
             let clear = true;
-            for (let s = home + dir; s !== rook; s += dir) if (b[s]) clear = false;
-            if (clear && !attacked(p, home + dir, !white)) add(home, home + dir + dir); // where it lands, `legal` asks
+            for (let s = home + dir; s !== rook; s += dir) if (board[s]) clear = false;
+            if (clear && !attacked(position, home + dir, !white)) add(home, home + dir + dir); // where it lands, `legal` asks
           }
         }
       }
     }
     return out;
   }
-  const legal = p => candidates(p).filter(m => !check(after(p, m), p.white));
-  const anyLegal = p => candidates(p).some(m => !check(after(p, m), p.white));
+  const legal = position => candidates(position).filter(m => !check(after(position, m), position.white));
+  const anyLegal = position => candidates(position).some(m => !check(after(position, m), position.white));
 
-  function san(p, m) {
-    const f = from(m);
-    const t = to(m);
-    const kind = kindAt(p, f);
+  function san(position, m) {
+    const origin = from(m);
+    const target = to(m);
+    const kind = kindAt(position, origin);
     let text = '';
-    if (kind === KING && Math.abs(t - f) === 2) text = t - f === 2 ? 'O-O' : 'O-O-O';
+    if (kind === KING && Math.abs(target - origin) === 2) text = target - origin === 2 ? 'O-O' : 'O-O-O';
     else {
-      const capture = p.b[t] !== 0 || (kind === PAWN && t === p.ep);
+      const capture = position.b[target] !== 0 || (kind === PAWN && target === position.ep);
       if (kind !== PAWN) {
         text += LETTERS[kind];
         let ambiguous = false;
         let sameFile = false;
         let sameRank = false;
-        for (const other of legal(p))
-          if (to(other) === t && from(other) !== f && kindAt(p, from(other)) === kind) {
+        for (const other of legal(position))
+          if (to(other) === target && from(other) !== origin && kindAt(position, from(other)) === kind) {
             ambiguous = true;
-            sameFile ||= from(other) % 8 === f % 8;
-            sameRank ||= from(other) >> 3 === f >> 3;
+            sameFile ||= from(other) % 8 === origin % 8;
+            sameRank ||= from(other) >> 3 === origin >> 3;
           }
-        if (ambiguous) text += !sameFile ? 'abcdefgh'[f % 8] : !sameRank ? (f >> 3) + 1 : squareName(f);
-      } else if (capture) text += 'abcdefgh'[f % 8];
+        if (ambiguous) text += !sameFile ? 'abcdefgh'[origin % 8] : !sameRank ? (origin >> 3) + 1 : squareName(origin);
+      } else if (capture) text += 'abcdefgh'[origin % 8];
       if (capture) text += 'x';
-      text += squareName(t);
+      text += squareName(target);
       if (promotion(m)) text += '=' + LETTERS[promotion(m)];
     }
-    const next = after(p, m);
+    const next = after(position, m);
     if (check(next, next.white)) text += anyLegal(next) ? '+' : '#';
     return text;
   }
 
-  function perft(p, depth) {
+  function perft(position, depth) {
     if (!depth) return 1;
     let nodes = 0;
-    for (const m of legal(p)) nodes += perft(after(p, m), depth - 1);
+    for (const m of legal(position)) nodes += perft(after(position, m), depth - 1);
     return nodes;
   }
 
   // How a position stands for the side to move, by the rules alone: '' while the game goes on.
-  function adjudicate(p, moves, repetitions) {
-    if (!moves.length) return check(p, p.white) ? (p.white ? 'black-wins' : 'white-wins') : 'stalemate';
-    if (insufficient(p)) return 'material';
-    if (p.halfmove >= 100) return 'fifty-moves';
+  function adjudicate(position, moves, repetitions) {
+    if (!moves.length) return check(position, position.white) ? (position.white ? 'black-wins' : 'white-wins') : 'stalemate';
+    if (insufficient(position)) return 'material';
+    if (position.halfmove >= 100) return 'fifty-moves';
     if (repetitions >= 3) return 'repetition';
     return '';
   }
@@ -2984,7 +2984,7 @@ function chessMind(rules, clock = () => performance.now()) {
     }
 
   // Stryker disable ArrayDeclaration: `load` sets all of these anew
-  const b = new Int8Array(64);
+  const board = new Int8Array(64);
   const kings = [0, 0];
   const undo = [];
   const path1 = new Int32Array(1024);
@@ -2994,28 +2994,28 @@ function chessMind(rules, clock = () => performance.now()) {
   let castle = 0;
   let ep = 0;
   let half = 0;
-  let h1 = 0;
-  let h2 = 0;
+  let hashA = 0;
+  let hashB = 0;
   let early = 0;
   let late = 0;
   let bulk = 0;
   let ply0 = 0;
   function set(s, piece) {
-    b[s] = piece;
+    board[s] = piece;
     const i = (piece << 6) | s;
-    h1 ^= PIECE1[i];
-    h2 ^= PIECE2[i];
+    hashA ^= PIECE1[i];
+    hashB ^= PIECE2[i];
     early += EARLY[i];
     late += LATE[i];
     bulk += WEIGHT[piece & 7];
     if ((piece & 7) === KING) kings[piece >> 3] = s;
   }
   function clear(s) {
-    const piece = b[s];
+    const piece = board[s];
     const i = (piece << 6) | s;
-    b[s] = 0;
-    h1 ^= PIECE1[i];
-    h2 ^= PIECE2[i];
+    board[s] = 0;
+    hashA ^= PIECE1[i];
+    hashB ^= PIECE2[i];
     early -= EARLY[i];
     late -= LATE[i];
     bulk -= WEIGHT[piece & 7];
@@ -3025,15 +3025,15 @@ function chessMind(rules, clock = () => performance.now()) {
     const back = mine ? -8 : 8;
     const pawn = PAWN | mine;
     const x = s % 8;
-    return (x > 0 && b[s + back - 1] === pawn) || (x < 7 && b[s + back + 1] === pawn) ? s : -1;
+    return (x > 0 && board[s + back - 1] === pawn) || (x < 7 && board[s + back + 1] === pawn) ? s : -1;
   }
   const salted = () => {
-    h1 ^= CASTLE1[castle] ^ EP1[ep + 1];
-    h2 ^= CASTLE2[castle] ^ EP2[ep + 1];
+    hashA ^= CASTLE1[castle] ^ EP1[ep + 1];
+    hashB ^= CASTLE2[castle] ^ EP2[ep + 1];
   };
   function load(p) {
-    b.fill(0);
-    h1 = h2 = early = late = bulk = 0;
+    board.fill(0);
+    hashA = hashB = early = late = bulk = 0;
     undo.length = 0;
     mine = p.white ? 8 : 0;
     castle = p.castle;
@@ -3044,65 +3044,65 @@ function chessMind(rules, clock = () => performance.now()) {
     ep = passing(p.ep);
     salted();
     if (!mine) {
-      h1 ^= TURN1;
-      h2 ^= TURN2;
+      hashA ^= TURN1;
+      hashB ^= TURN2;
     }
   }
-  function make(m) {
-    const f = m & 63;
-    const t = (m >> 6) & 63;
-    const piece = b[f];
+  function make(move) {
+    const origin = move & 63;
+    const target = (move >> 6) & 63;
+    const piece = board[origin];
     const kind = piece & 7;
-    const taken = b[t];
-    undo.push([m, taken, castle, ep, half, h1, h2, early, late, bulk, piece]);
+    const taken = board[target];
+    undo.push([move, taken, castle, ep, half, hashA, hashB, early, late, bulk, piece]);
     salted();
     half++;
     if (taken) {
-      clear(t);
+      clear(target);
       half = 0;
     }
-    clear(f);
-    set(t, m >> 12 ? (m >> 12) | mine : piece);
+    clear(origin);
+    set(target, move >> 12 ? (move >> 12) | mine : piece);
     const was = ep;
     ep = -1;
-    castle &= RIGHTS[f] & RIGHTS[t];
+    castle &= RIGHTS[origin] & RIGHTS[target];
     if (kind === PAWN) {
       half = 0;
-      if (t === was) clear(t + (mine ? -8 : 8));
-    } else if (kind === KING && Math.abs(t - f) === 2) {
-      const rook = t - f === 2 ? f + 3 : f - 4;
+      if (target === was) clear(target + (mine ? -8 : 8));
+    } else if (kind === KING && Math.abs(target - origin) === 2) {
+      const rook = target - origin === 2 ? origin + 3 : origin - 4;
       clear(rook);
-      set((f + t) / 2, ROOK | mine);
+      set((origin + target) / 2, ROOK | mine);
     }
     mine ^= 8;
-    if (kind === PAWN && Math.abs(t - f) === 16) ep = passing((f + t) / 2);
+    if (kind === PAWN && Math.abs(target - origin) === 16) ep = passing((origin + target) / 2);
     salted();
-    h1 ^= TURN1;
-    h2 ^= TURN2;
+    hashA ^= TURN1;
+    hashB ^= TURN2;
   }
   function takeBack() {
-    const [m, taken, castle_, ep_, half_, a1, a2, early_, late_, bulk_, piece] = undo.pop();
-    const f = m & 63;
-    const t = (m >> 6) & 63;
+    const [m, taken, castle_, ep_, half_, hashA_, hashB_, early_, late_, bulk_, piece] = undo.pop();
+    const origin = m & 63;
+    const target = (m >> 6) & 63;
     const kind = piece & 7;
     mine ^= 8;
-    b[f] = piece;
-    b[t] = taken;
+    board[origin] = piece;
+    board[target] = taken;
     if (kind === KING) {
-      kings[mine >> 3] = f;
-      if (Math.abs(t - f) === 2) {
-        b[(f + t) / 2] = 0;
-        b[t - f === 2 ? f + 3 : f - 4] = ROOK | mine;
+      kings[mine >> 3] = origin;
+      if (Math.abs(target - origin) === 2) {
+        board[(origin + target) / 2] = 0;
+        board[target - origin === 2 ? origin + 3 : origin - 4] = ROOK | mine;
       }
     }
     // Stryker disable ConditionalExpression: onto a passed square another piece leaves the pawn behind it as it was
-    if (kind === PAWN && t === ep_) b[t + (mine ? -8 : 8)] = PAWN | (mine ^ 8);
+    if (kind === PAWN && target === ep_) board[target + (mine ? -8 : 8)] = PAWN | (mine ^ 8);
     // Stryker restore ConditionalExpression
     castle = castle_;
     ep = ep_;
     half = half_;
-    h1 = a1;
-    h2 = a2;
+    hashA = hashA_;
+    hashB = hashB_;
     early = early_;
     late = late_;
     bulk = bulk_;
@@ -3112,12 +3112,12 @@ function chessMind(rules, clock = () => performance.now()) {
     const x = s % 8;
     const back = by ? s - 8 : s + 8;
     const pawn = PAWN | by;
-    if ((x > 0 && b[back - 1] === pawn) || (x < 7 && b[back + 1] === pawn)) return true; // off the board reads as nothing
-    for (const t of LEAPS[s]) if (b[t] === (KNIGHT | by)) return true;
-    for (const t of STEPS[s]) if (b[t] === (KING | by)) return true;
+    if ((x > 0 && board[back - 1] === pawn) || (x < 7 && board[back + 1] === pawn)) return true; // off the board reads as nothing
+    for (const t of LEAPS[s]) if (board[t] === (KNIGHT | by)) return true;
+    for (const t of STEPS[s]) if (board[t] === (KING | by)) return true;
     for (let d = 0; d < 8; d++)
       for (const t of RAYS[s][d]) {
-        const piece = b[t];
+        const piece = board[t];
         if (!piece) continue;
         if (piece === (QUEEN | by) || piece === ((d < 4 ? ROOK : BISHOP) | by)) return true;
         break;
@@ -3137,34 +3137,37 @@ function chessMind(rules, clock = () => performance.now()) {
       } else out.push(f | (t << 6));
     };
     // Stryker disable EqualityOperator: past the board there is nobody
-    for (let f = 0; f < 64; f++) {
+    for (let origin = 0; origin < 64; origin++) {
       // Stryker restore EqualityOperator
-      const piece = b[f];
+      const piece = board[origin];
       const kind = piece & 7;
       if (!piece || (piece & 8) !== mine) continue;
       if (kind === PAWN) {
-        const x = f % 8;
-        const t = f + up;
-        if (!b[t] && (!loud || t < 8 || t > 55)) {
-          pawn(f, t);
-          if (f >> 3 === (mine ? 1 : 6) && !b[t + up]) out.push(f | ((t + up) << 6));
+        const x = origin % 8;
+        const t = origin + up;
+        if (!board[t] && (!loud || t < 8 || t > 55)) {
+          pawn(origin, t);
+          if (origin >> 3 === (mine ? 1 : 6) && !board[t + up]) out.push(origin | ((t + up) << 6));
         }
-        if (x > 0 && (b[t - 1] ? (b[t - 1] & 8) !== mine : t - 1 === ep)) pawn(f, t - 1);
-        if (x < 7 && (b[t + 1] ? (b[t + 1] & 8) !== mine : t + 1 === ep)) pawn(f, t + 1);
+        if (x > 0 && (board[t - 1] ? (board[t - 1] & 8) !== mine : t - 1 === ep)) pawn(origin, t - 1);
+        if (x < 7 && (board[t + 1] ? (board[t + 1] & 8) !== mine : t + 1 === ep)) pawn(origin, t + 1);
       } else if (kind === KNIGHT || kind === KING) {
-        for (const t of (kind === KING ? STEPS : LEAPS)[f]) if (b[t] ? (b[t] & 8) !== mine : !loud) out.push(f | (t << 6));
+        for (const t of (kind === KING ? STEPS : LEAPS)[origin])
+          if (board[t] ? (board[t] & 8) !== mine : !loud) out.push(origin | (t << 6));
         if (kind === KING && !loud && castle & (mine ? 3 : 12) && !inCheck()) {
-          if (castle & (mine ? 1 : 4) && !b[f + 1] && !b[f + 2] && !hit(f + 1, mine ^ 8)) out.push(f | ((f + 2) << 6));
-          if (castle & (mine ? 2 : 8) && !b[f - 1] && !b[f - 2] && !b[f - 3] && !hit(f - 1, mine ^ 8)) out.push(f | ((f - 2) << 6));
+          if (castle & (mine ? 1 : 4) && !board[origin + 1] && !board[origin + 2] && !hit(origin + 1, mine ^ 8))
+            out.push(origin | ((origin + 2) << 6));
+          if (castle & (mine ? 2 : 8) && !board[origin - 1] && !board[origin - 2] && !board[origin - 3] && !hit(origin - 1, mine ^ 8))
+            out.push(origin | ((origin - 2) << 6));
         }
       } else
         for (let d = kind === BISHOP ? 4 : 0, end = kind === ROOK ? 4 : 8; d < end; d++)
-          for (const t of RAYS[f][d]) {
-            if (!b[t]) {
-              if (!loud) out.push(f | (t << 6));
+          for (const t of RAYS[origin][d]) {
+            if (!board[t]) {
+              if (!loud) out.push(origin | (t << 6));
               continue;
             }
-            if ((b[t] & 8) !== mine) out.push(f | (t << 6));
+            if ((board[t] & 8) !== mine) out.push(origin | (t << 6));
             break;
           }
     }
@@ -3188,8 +3191,8 @@ function chessMind(rules, clock = () => performance.now()) {
   const span = (a, c) => Math.max(Math.abs((a % 8) - (c % 8)), Math.abs((a >> 3) - (c >> 3)));
   // Stryker restore ArrayDeclaration
   function judge() {
-    let e = early;
-    let l = late;
+    let opening = early;
+    let ending = late;
     units[0] = units[1] = 0;
     let pawns = false;
     for (const side of [0, 1]) {
@@ -3199,8 +3202,8 @@ function chessMind(rules, clock = () => performance.now()) {
     // first: how far back, seen from its own side, the last pawn on a file stands
     // Stryker disable EqualityOperator: no pawn stands on the last row
     for (let s = 8; s < 56; s++)
-      if ((b[s] & 7) === PAWN) {
-        const side = b[s] >> 3;
+      if ((board[s] & 7) === PAWN) {
+        const side = board[s] >> 3;
         const r = side ? s >> 3 : 7 - (s >> 3);
         const x = (s % 8) + 1;
         pawns = true;
@@ -3210,63 +3213,63 @@ function chessMind(rules, clock = () => performance.now()) {
     // Stryker restore EqualityOperator
     const bishops = [0, 0];
     // Stryker disable EqualityOperator: past the board there is nobody
-    for (let s = 0; s < 64; s++) {
+    for (let square = 0; square < 64; square++) {
       // Stryker restore EqualityOperator
-      const piece = b[s];
+      const piece = board[square];
       if (!piece) continue;
       const kind = piece & 7;
       const side = piece >> 3;
       const sign = side ? 1 : -1;
       const own = files[side];
-      const x = (s % 8) + 1;
+      const x = (square % 8) + 1;
       const foe = kings[side ^ 1];
       if (kind === PAWN) {
-        const r = side ? s >> 3 : 7 - (s >> 3);
+        const r = side ? square >> 3 : 7 - (square >> 3);
         const other = first[side ^ 1];
         if (own[x] > 1) {
-          e -= sign * 6;
-          l -= sign * 14;
+          opening -= sign * 6;
+          ending -= sign * 14;
         }
         if (!own[x - 1] && !own[x + 1]) {
-          e -= sign * 10;
-          l -= sign * 12;
+          opening -= sign * 10;
+          ending -= sign * 12;
         }
         if (Math.min(other[x - 1], other[x], other[x + 1]) >= 7 - r) {
-          e += sign * 3 * r;
-          l += sign * (r * r * 3 + 4 * (span(foe, s) - span(kings[side], s)));
+          opening += sign * 3 * r;
+          ending += sign * (r * r * 3 + 4 * (span(foe, square) - span(kings[side], square)));
         }
       } else if (kind === KING) {
         let shield = 0;
         if (x > 6 || x < 4) for (const dx of [-1, 0, 1]) if (own[x + dx] && first[side][x + dx] < 3) shield++;
-        e += sign * 11 * shield;
+        opening += sign * 11 * shield;
       } else {
         let open = 0;
         let press = 0;
         units[side] += WEIGHT[kind];
         if (kind === KNIGHT)
-          for (const t of LEAPS[s]) {
-            if (!b[t] || (b[t] & 8) !== (piece & 8)) open++;
+          for (const t of LEAPS[square]) {
+            if (!board[t] || (board[t] & 8) !== (piece & 8)) open++;
             if (span(t, foe) < 2) press++;
           }
         else
           for (let d = kind === BISHOP ? 4 : 0, end = kind === ROOK ? 4 : 8; d < end; d++)
-            for (const t of RAYS[s][d]) {
+            for (const t of RAYS[square][d]) {
               if (span(t, foe) < 2) press++;
-              if (b[t]) {
-                if ((b[t] & 8) !== (piece & 8)) open++;
+              if (board[t]) {
+                if ((board[t] & 8) !== (piece & 8)) open++;
                 break;
               }
               open++;
             }
-        e += sign * (MOBILE[kind] * open + 7 * press);
-        l += sign * MOBILE[kind] * open;
+        opening += sign * (MOBILE[kind] * open + 7 * press);
+        ending += sign * MOBILE[kind] * open;
         if (kind === BISHOP && ++bishops[side] === 2) {
-          e += sign * 28;
-          l += sign * 42;
+          opening += sign * 28;
+          ending += sign * 42;
         }
         if (kind === ROOK && !own[x]) {
-          e += sign * (files[side ^ 1][x] ? 10 : 24);
-          l += sign * 8;
+          opening += sign * (files[side ^ 1][x] ? 10 : 24);
+          ending += sign * 8;
         }
       }
     }
@@ -3276,10 +3279,10 @@ function chessMind(rules, clock = () => performance.now()) {
       if (units[side] > 1 && !units[side ^ 1]) {
         const k = kings[side ^ 1];
         const out = Math.min(k % 8, 7 - (k % 8)) + Math.min(k >> 3, 7 - (k >> 3));
-        l += (side ? 1 : -1) * (90 - 14 * out - 7 * span(kings[0], kings[1]));
+        ending += (side ? 1 : -1) * (90 - 14 * out - 7 * span(kings[0], kings[1]));
       }
     const many = Math.min(bulk, 24);
-    const score = ((e * many + l * (24 - many)) / 24) | 0;
+    const score = ((opening * many + ending * (24 - many)) / 24) | 0;
     return (mine ? score : -score) + 8;
   }
 
@@ -3304,8 +3307,8 @@ function chessMind(rules, clock = () => performance.now()) {
   function sorted(moves, best, ply) {
     const score = m => {
       if (m === best) return 1e9;
-      const taken = b[(m >> 6) & 63] & 7;
-      const piece = b[m & 63];
+      const taken = board[(m >> 6) & 63] & 7;
+      const piece = board[m & 63];
       return taken || m >> 12
         ? 1e8 + 100 * PRICE[taken] + 100 * (m >> 12) - PRICE[piece & 7]
         : m === killers[ply * 2]
@@ -3326,7 +3329,7 @@ function chessMind(rules, clock = () => performance.now()) {
     let best = stand;
     alpha = Math.max(alpha, stand);
     for (const m of sorted(list(true), 0, ply)) {
-      if (stand + 100 * PRICE[b[(m >> 6) & 63] & 7] + (m >> 12 ? 900 : 0) + 220 < alpha) continue; // it couldn't make up for it
+      if (stand + 100 * PRICE[board[(m >> 6) & 63] & 7] + (m >> 12 ? 900 : 0) + 220 < alpha) continue; // it couldn't make up for it
       make(m);
       if (leftHanging()) {
         takeBack();
@@ -3346,7 +3349,7 @@ function chessMind(rules, clock = () => performance.now()) {
     const now = ply0 + undo.length;
     for (let i = now - 4; i >= now - half; i -= 2)
       // Stryker disable ConditionalExpression,LogicalOperator: two sums guard against a chance match no test can bring about
-      if (path1[i] === h1 && path2[i] === h2) return true;
+      if (path1[i] === hashA && path2[i] === hashB) return true;
     // Stryker restore ConditionalExpression,LogicalOperator
     return false;
   };
@@ -3359,9 +3362,9 @@ function chessMind(rules, clock = () => performance.now()) {
     // Stryker disable ConditionalExpression,EqualityOperator: the bound only stops a runaway line, which no game gets near
     if (depth <= 0 || ply > 60) return quiet(alpha, beta, ply);
     // Stryker restore ConditionalExpression,EqualityOperator
-    const slot = h1 & (SLOTS - 1);
+    const slot = hashA & (SLOTS - 1);
     // Stryker disable ConditionalExpression,LogicalOperator: two sums guard against a chance match no test can bring about
-    const same = key1[slot] === h1 && key2[slot] === h2;
+    const same = key1[slot] === hashA && key2[slot] === hashB;
     // Stryker restore ConditionalExpression,LogicalOperator
     const known = same && kindOf[slot] > 0;
     const guess = known ? moveAt[slot] : 0;
@@ -3371,21 +3374,21 @@ function chessMind(rules, clock = () => performance.now()) {
       const kind = kindOf[slot];
       if (kind === 1 || (kind === 2 ? kept >= beta : kept <= alpha)) return kept;
     }
-    path1[ply0 + undo.length] = h1;
-    path2[ply0 + undo.length] = h2;
+    path1[ply0 + undo.length] = hashA;
+    path2[ply0 + undo.length] = hashB;
     // If even passing is good enough, a real move will be. Not with bare kings and pawns, where having to move can hurt.
     if (!skipped && !checked && depth > 2 && bulk > 3 && judge() >= beta) {
-      const was = [ep, h1, h2, half];
+      const was = [ep, hashA, hashB, half];
       salted();
       ep = -1;
       salted();
-      h1 ^= TURN1;
-      h2 ^= TURN2;
+      hashA ^= TURN1;
+      hashB ^= TURN2;
       mine ^= 8;
       half = 0;
       const score = -look(depth - 3, -beta, 1 - beta, ply + 1, true);
       mine ^= 8;
-      [ep, h1, h2, half] = was;
+      [ep, hashA, hashB, half] = was;
       if (score >= beta && !stop) return beta;
     }
     let best = -HIGH;
@@ -3393,8 +3396,8 @@ function chessMind(rules, clock = () => performance.now()) {
     let tried = 0;
     const from = alpha;
     for (const m of sorted(list(false), guess, ply)) {
-      const loud = b[(m >> 6) & 63] || m >> 12;
-      const piece = b[m & 63];
+      const loud = board[(m >> 6) & 63] || m >> 12;
+      const piece = board[m & 63];
       make(m);
       if (leftHanging()) {
         takeBack();
@@ -3424,8 +3427,8 @@ function chessMind(rules, clock = () => performance.now()) {
       }
     }
     if (!tried) return checked ? ply - MATE : 0;
-    key1[slot] = h1;
-    key2[slot] = h2;
+    key1[slot] = hashA;
+    key2[slot] = hashB;
     moveAt[slot] = move;
     depthAt[slot] = depth;
     kindOf[slot] = best >= beta ? 2 : best > from ? 1 : 3;
@@ -3442,7 +3445,7 @@ function chessMind(rules, clock = () => performance.now()) {
     { depth: 40, ms: 1500, slip: 0 },
   ];
   // past: the positions before p since the game began, for draws by repetition. seed: settles the slips.
-  function think(p, { level = 3, past = [], seed = 1, ms = LEVELS[level].ms } = {}) {
+  function think(position, { level = 3, past = [], seed = 1, ms = LEVELS[level].ms } = {}) {
     const { depth: far, slip } = LEVELS[level];
     const start = clock();
     deadline = start + ms;
@@ -3458,19 +3461,19 @@ function chessMind(rules, clock = () => performance.now()) {
     // Stryker restore MethodExpression
     for (const q of kept) {
       load(q);
-      path1[ply0] = h1;
-      path2[ply0++] = h2;
+      path1[ply0] = hashA;
+      path2[ply0++] = hashB;
     }
-    load(p);
-    path1[ply0] = h1;
-    path2[ply0] = h2;
+    load(position);
+    path1[ply0] = hashA;
+    path2[ply0] = hashB;
     const chance = () => {
       seed = (seed + 0x6d2b79f5) | 0;
       let t = Math.imul(seed ^ (seed >>> 15), seed | 1);
       t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
-    let moves = rules.legal(p).map(m => ({ m, extra: (slip * chance()) | 0, score: 0 }));
+    let moves = rules.legal(position).map(m => ({ m, extra: (slip * chance()) | 0, score: 0 }));
     let choice = moves[0];
     let reached = 0;
     if (moves.length < 2) return { move: choice ? choice.m : -1, depth: 0, score: 0, count: 0 };
@@ -3559,7 +3562,7 @@ function chessMind(rules, clock = () => performance.now()) {
       deadline = Infinity;
       return look(depth, -HIGH, HIGH, 0);
     },
-    state: () => [...b, ...kings, mine, castle, ep, half, h1, h2, early, late, bulk],
+    state: () => [...board, ...kings, mine, castle, ep, half, hashA, hashB, early, late, bulk],
     load,
     make,
     takeBack,
@@ -3587,87 +3590,90 @@ function chessMatch(rules) {
       gone: [[], []],
     };
   }
-  const turn = g => (g.p.white ? 0 : 1);
-  const mine = g => !!g.two || turn(g) === g.me;
+  const turn = game => (game.p.white ? 0 : 1);
+  const mine = game => !!game.two || turn(game) === game.me;
   // What a move does, for the stage: who goes where, who is taken and on which square, who else moves.
-  function meaning(p, m) {
-    const f = from(m);
-    const t = to(m);
-    const kind = rules.kindAt(p, f);
-    const side = p.white ? 0 : 1;
-    const passing = kind === PAWN && t === p.ep && f % 8 !== t % 8;
-    const at = passing ? t + (side ? 8 : -8) : t;
-    const castles = kind === KING && Math.abs(t - f) === 2 ? { from: t - f === 2 ? f + 3 : f - 4, to: (f + t) / 2 } : null;
+  function meaning(position, move) {
+    const origin = from(move);
+    const target = to(move);
+    const kind = rules.kindAt(position, origin);
+    const side = position.white ? 0 : 1;
+    const passing = kind === PAWN && target === position.ep && origin % 8 !== target % 8;
+    const at = passing ? target + (side ? 8 : -8) : target;
+    const castles =
+      kind === KING && Math.abs(target - origin) === 2
+        ? { from: target - origin === 2 ? origin + 3 : origin - 4, to: (origin + target) / 2 }
+        : null;
     return {
-      from: f,
-      to: t,
+      from: origin,
+      to: target,
       kind,
       side,
-      victim: p.b[at] ? { kind: rules.kindAt(p, at), at } : null,
+      victim: position.b[at] ? { kind: rules.kindAt(position, at), at } : null,
       passing,
       castles,
-      promotion: rules.promotion(m),
+      promotion: rules.promotion(move),
     };
   }
   // Plays a legal move and says what it meant.
-  function play(g, m) {
-    const what = meaning(g.p, m);
-    g.times.push([...g.time]);
-    g.past.push(g.p);
-    g.list.push(m);
-    if (what.victim) g.gone[1 - what.side].push(what.victim.kind);
-    g.p = rules.after(g.p, m);
-    g.keys.push(rules.key(g.p));
-    g.moves = rules.legal(g.p);
+  function play(game, m) {
+    const what = meaning(game.p, m);
+    game.times.push([...game.time]);
+    game.past.push(game.p);
+    game.list.push(m);
+    if (what.victim) game.gone[1 - what.side].push(what.victim.kind);
+    game.p = rules.after(game.p, m);
+    game.keys.push(rules.key(game.p));
+    game.moves = rules.legal(game.p);
     return what;
   }
   // Time passes for whoever is to move. True when it has just run out.
-  function pass(g, dt) {
-    const side = turn(g);
-    if (!g.clock || g.time[side] <= 0) return false;
-    g.time[side] = Math.max(0, g.time[side] - dt);
-    return !g.time[side];
+  function pass(game, dt) {
+    const side = turn(game);
+    if (!game.clock || game.time[side] <= 0) return false;
+    game.time[side] = Math.max(0, game.time[side] - dt);
+    return !game.time[side];
   }
   // How it has ended: { winner: 0, 1 or null for a draw, why }, or null while it goes on.
-  function verdict(g) {
-    const why = rules.adjudicate(g.p, g.moves, g.keys.filter(k => k === g.keys.at(-1)).length);
-    if (why) return why.endsWith('wins') ? { winner: 1 - turn(g), why: 'mate' } : { winner: null, why };
-    if (g.clock && g.time[turn(g)] <= 0) {
-      const other = 1 - turn(g);
-      const able = [...g.p.b].some(v => v && (v & 7) !== KING && v >> 3 === (g.p.white ? 0 : 1));
+  function verdict(game) {
+    const why = rules.adjudicate(game.p, game.moves, game.keys.filter(k => k === game.keys.at(-1)).length);
+    if (why) return why.endsWith('wins') ? { winner: 1 - turn(game), why: 'mate' } : { winner: null, why };
+    if (game.clock && game.time[turn(game)] <= 0) {
+      const other = 1 - turn(game);
+      const able = [...game.p.b].some(v => v && (v & 7) !== KING && v >> 3 === (game.p.white ? 0 : 1));
       return able ? { winner: other, why: 'time' } : { winner: null, why: 'time-draw' };
     }
     return null;
   }
   // Takes back the last move; against the computer, back to the player's own turn. How many moves went, 0 if none can.
-  function undo(g) {
-    const last = g.list.length - 1;
-    const keep = g.two || last % 2 === g.me ? last : last - 1;
+  function undo(game) {
+    const last = game.list.length - 1;
+    const keep = game.two || last % 2 === game.me ? last : last - 1;
     if (keep < 0) return 0;
-    const list = g.list.slice(0, keep);
-    const time = g.times[keep];
-    const n = g.list.length - keep;
-    const fresh = begin(g);
+    const list = game.list.slice(0, keep);
+    const time = game.times[keep];
+    const n = game.list.length - keep;
+    const fresh = begin(game);
     for (const m of list) play(fresh, m);
-    fresh.times = g.times.slice(0, keep);
+    fresh.times = game.times.slice(0, keep);
     fresh.time = [...time];
-    Object.assign(g, fresh);
+    Object.assign(game, fresh);
     return n;
   }
-  const save = g => ({ two: g.two, level: g.level, me: g.me, clock: g.clock, time: [...g.time], list: [...g.list] });
+  const save = game => ({ two: game.two, level: game.level, me: game.me, clock: game.clock, time: [...game.time], list: [...game.list] });
   // A saved game, played through again, or null if it isn't one worth going back to.
   function restore(saved) {
     if (!Array.isArray(saved?.list) || !saved.list.length) return null;
-    const g = begin(saved);
+    const game = begin(saved);
     for (const m of saved.list) {
-      if (!g.moves.includes(m)) return null;
-      play(g, m);
+      if (!game.moves.includes(m)) return null;
+      play(game, m);
     }
-    if (g.clock) {
-      if (!(Array.isArray(saved.time) && saved.time.length === 2 && saved.time.every(t => t > 0 && t <= g.clock))) return null;
-      g.time = [...saved.time];
+    if (game.clock) {
+      if (!(Array.isArray(saved.time) && saved.time.length === 2 && saved.time.every(t => t > 0 && t <= game.clock))) return null;
+      game.time = [...saved.time];
     }
-    return g;
+    return game;
   }
   return { begin, turn, mine, meaning, play, pass, verdict, undo, save, restore };
 }
@@ -3675,12 +3681,12 @@ function chessMatch(rules) {
 // stand in the middle of squares, and there is just room to squeeze between two of them.
 // taken: 64 truthy or falsy values, a1 first. Answers with points { x, y } in squares, first and last included.
 function wayRound(taken, from, to) {
-  const N = 17;
-  const at = (x, y) => y * N + x;
+  const SIZE = 17;
+  const at = (x, y) => y * SIZE + x;
   const node = s => at((s % 8) * 2 + 1, (s >> 3) * 2 + 1);
   const start = node(from);
   const goal = node(to);
-  const cost = new Float64Array(N * N).fill(1);
+  const cost = new Float64Array(SIZE * SIZE).fill(1);
   taken.forEach((who, s) => {
     if (!who || s === from || s === to) return;
     const x = (s % 8) * 2 + 1;
@@ -3690,28 +3696,28 @@ function wayRound(taken, from, to) {
       for (let dy = -1; dy <= 1; dy++) cost[at(x + dx, y + dy)] += dx || dy ? (dx && dy ? 0.25 : 0.8) : Infinity; // corners have more room than sides
   });
   // Stryker restore ArithmeticOperator
-  const far = new Float64Array(N * N).fill(Infinity);
-  const back = new Int16Array(N * N).fill(-1);
-  const done = new Uint8Array(N * N);
+  const far = new Float64Array(SIZE * SIZE).fill(Infinity);
+  const back = new Int16Array(SIZE * SIZE).fill(-1);
+  const done = new Uint8Array(SIZE * SIZE);
   far[start] = 0;
   while (!done[goal]) {
     // Stryker disable EqualityOperator: the grid ends at N * N, and its first corner is on no way
     let here = -1;
-    for (let i = 0; i < N * N; i++) if (!done[i] && (here < 0 || far[i] < far[here])) here = i;
+    for (let i = 0; i < SIZE * SIZE; i++) if (!done[i] && (here < 0 || far[i] < far[here])) here = i;
     // Stryker restore EqualityOperator
     done[here] = 1;
-    const x = here % N;
-    const y = Math.floor(here / N);
+    const x = here % SIZE;
+    const y = Math.floor(here / SIZE);
     for (let dx = -1; dx <= 1; dx++)
       for (let dy = -1; dy <= 1; dy++) {
         // No step off the side, and no slanting one past a corner of someone.
         // Stryker disable ArithmeticOperator: the eight neighbours are the same mirrored
         const nx = x + dx;
         const ny = y + dy;
-        if (nx < 0 || nx >= N || cost[at(nx, y)] === Infinity || cost[at(x, ny)] === Infinity) continue;
+        if (nx < 0 || nx >= SIZE || cost[at(nx, y)] === Infinity || cost[at(x, ny)] === Infinity) continue;
         // Stryker restore ArithmeticOperator
         const next = at(nx, ny);
-        const length = far[here] + (Math.hypot(dx, dy) * (cost[here] + cost[next])) / 2 + (nx % (N - 1) && ny % (N - 1) ? 0 : 0.6); // not along the very edge if there is another way
+        const length = far[here] + (Math.hypot(dx, dy) * (cost[here] + cost[next])) / 2 + (nx % (SIZE - 1) && ny % (SIZE - 1) ? 0 : 0.6); // not along the very edge if there is another way
         if (length < far[next]) {
           far[next] = length;
           back[next] = here;
@@ -3720,7 +3726,7 @@ function wayRound(taken, from, to) {
   }
   // Stryker disable EqualityOperator: the first place of all is a corner, where nobody stands to start
   const way = [];
-  for (let i = goal; i >= 0; i = back[i]) way.unshift({ x: ((i % N) - 1) / 2, y: (Math.floor(i / N) - 1) / 2 });
+  for (let i = goal; i >= 0; i = back[i]) way.unshift({ x: ((i % SIZE) - 1) / 2, y: (Math.floor(i / SIZE) - 1) / 2 });
   // Stryker restore EqualityOperator
   // Points in the middle of a straight stretch say nothing new.
   // Stryker disable EqualityOperator: no turn is exactly this slight
@@ -5692,7 +5698,7 @@ const savedGame = () => (FIXED_SEED ? null : goodSave(saved.get('state', null)))
 function finish(result, title, detail) {
   hush();
   saved.remove_('state');
-  if (!g.two) {
+  if (!game.two) {
     const t = (tally[tallyKey()] ??= [0, 0, 0]);
     t[result > 0 ? 0 : result < 0 ? 1 : 2]++;
     if (!FIXED_SEED) saved.set('tally', tally);
@@ -5759,8 +5765,8 @@ function resign() {
   hush();
   scenes = [];
   layout();
-  const loser = g.two ? match.turn(g) : g.me;
-  finish(g.two ? 1 : -1, g.two ? winsTitle(1 - loser) : say('resigned'), say('gaveUp', { who: SIDES[loser] }));
+  const loser = game.two ? match.turn(game) : game.me;
+  finish(game.two ? 1 : -1, game.two ? winsTitle(1 - loser) : say('resigned'), say('gaveUp', { who: SIDES[loser] }));
 }
 // ---- The cast: every person built from simple shapes, joint by joint ------------------------------
 // The Loaf is made of round shapes and pale colours, the Ledger of boxes and points and dark ones, so that the two can be
@@ -5846,9 +5852,9 @@ const TREE = {
 
 const HEIGHT = [0, 1.12, 1.35, 1.45, 1.3, 1.6, 1.72];
 function planOf(kind, side) {
-  const L = {};
+  const lumps = {};
   const put = {};
-  const on = name => (L[name] ??= new Lump());
+  const lumpOf = name => (lumps[name] ??= new Lump());
   const set = (name, x, y, z = 0) => {
     put[name] = [x, y, z];
   };
@@ -5867,17 +5873,17 @@ function planOf(kind, side) {
     ]) {
       set(up, s * x, y);
       set(low, 0, -half);
-      on(up).add(bar(half, thick), color, 0, -half / 2, 0);
-      on(low).add(bar(half, thick * 0.92), color, 0, -half / 2, 0);
+      lumpOf(up).add(bar(half, thick), color, 0, -half / 2, 0);
+      lumpOf(low).add(bar(half, thick * 0.92), color, 0, -half / 2, 0);
       if (foot)
-        on(low).add(
+        lumpOf(low).add(
           loaf ? ball(thick * 1.35, 1, 0.75, 1.55) : slab(thick * 2.1, thick * 1.3, thick * 3.6),
           tip,
           0,
           -half + thick * 0.55,
           thick * 0.8,
         );
-      else on(low).add(ball(thick * 1.12), tip, 0, -half - thick * 0.25, 0);
+      else lumpOf(low).add(ball(thick * 1.12), tip, 0, -half - thick * 0.25, 0);
     }
   };
   const legs = (x, y, long, thick, color, tip) => limb('leg', 'shin', '', x, y, long, thick, color, tip, true);
@@ -5886,7 +5892,7 @@ function planOf(kind, side) {
     set('tool', 0, -long / 2 - thick * 0.3, thick * 0.6);
   };
   const face = (r, { brow = loaf ? HAIR : dark, nose = 1, x = 0.4, y = 0.12, z = 0.86, size = 0.2, stern = loaf ? -8 : 16 } = {}) => {
-    const h = on('head');
+    const h = lumpOf('head');
     const c = r;
     for (const s of [-1, 1]) {
       h.add(ball(r * size * 1.25, 1, 1.15, 0.6), WHITE, s * x * r, c + y * r, z * r);
@@ -5906,18 +5912,19 @@ function planOf(kind, side) {
       );
   };
   const skull = (r, tall = 1) =>
-    on('head').add(loaf ? ball(r, 1, tall, 1) : slab(r * 1.6, r * 1.95 * tall, r * 1.66), skin, 0, r * tall, 0);
-  const t = on('torso');
-  const hips = on('hips');
-  const head = on('head');
-  const tool = on('tool');
+    lumpOf('head').add(loaf ? ball(r, 1, tall, 1) : slab(r * 1.6, r * 1.95 * tall, r * 1.66), skin, 0, r * tall, 0);
+  const torso = lumpOf('torso');
+  const hips = lumpOf('hips');
+  const head = lumpOf('head');
+  const tool = lumpOf('tool');
   if (kind === 1) {
     set('hips', 0, 0.3);
     set('torso', 0, 0);
     set('head', 0, 0.35);
     legs(0.085, 0, 0.3, 0.052, dark, loaf ? BLACK : SOOT);
     if (loaf) {
-      t.add(ball(0.19, 1, 1.12, 0.92), cloth, 0, 0.16, 0)
+      torso
+        .add(ball(0.19, 1, 1.12, 0.92), cloth, 0, 0.16, 0)
         .add(ball(0.18, 0.84, 1, 0.5), CRUST, 0, 0.12, 0.1)
         .add(slab(0.05, 0.05, 0.03), JAM, 0, 0.3, 0.16);
       skull(0.145, 0.95);
@@ -5932,7 +5939,8 @@ function planOf(kind, side) {
       head.add(ball(0.11), SUGAR, 0, 0.47, 0.02);
       tool.add(tube(0.045, 0.045, 0.3), CRUST, 0, 0.2, 0).add(tube(0.018, 0.018, 0.46, 8), CRUST, 0, 0.2, 0);
     } else {
-      t.add(tube(0.15, 0.21, 0.36, 4), cloth, 0, 0.17, 0, 0, 45, 0)
+      torso
+        .add(tube(0.15, 0.21, 0.36, 4), cloth, 0, 0.17, 0, 0, 45, 0)
         .add(slab(0.09, 0.2, 0.02), PAPER, 0, 0.23, 0.128, -8, 0, 0)
         .add(spike(0.035, 0.16), WAX, 0, 0.22, 0.145, 172, 0, 0);
       skull(0.14);
@@ -5954,16 +5962,17 @@ function planOf(kind, side) {
     legs(0.1, 0.02, 0.38, 0.055, loaf ? CRUST : SOOT, BLACK);
     const hair = loaf ? CREAM : PAPER;
     const coat = loaf ? CRUST : SLATE;
-    const m = on('mane');
+    const mane = lumpOf('mane');
     if (loaf) {
       hips.add(ball(0.26, 0.88, 0.72, 1.18), coat, 0, 0.04, 0).add(hoopOf(0.17, 0.045), CREAM, 0, 0.17, -0.05, 90);
       for (let i = 0; i < 4; i++) hips.add(ball(0.065 - i * 0.008), hair, 0, 0.1 - i * 0.085, -0.31 - i * 0.03);
-      m.add(ball(0.135, 0.82, 1.7, 0.95), coat, 0, 0.17, 0.03, 18)
+      mane
+        .add(ball(0.135, 0.82, 1.7, 0.95), coat, 0, 0.17, 0.03, 18)
         .add(ball(0.125, 0.85, 0.85, 1.55), coat, 0, 0.36, 0.17, 24)
         .add(ball(0.078, 1.1, 0.9, 0.8), CREAM, 0, 0.29, 0.32);
-      for (const s of [-1, 1]) m.add(ball(0.045, 0.8, 1.7, 0.7), coat, s * 0.07, 0.5, 0.07).add(ball(0.03), BLACK, s * 0.1, 0.4, 0.19);
-      for (let i = 0; i < 5; i++) m.add(ball(0.062), hair, 0, 0.48 - i * 0.1, -0.02 - i * 0.022);
-      t.add(ball(0.165, 1, 1.15, 0.9), SUGAR, 0, 0.13, 0).add(slab(0.06, 0.3, 0.02), JAM, 0.03, 0.15, 0.14, 0, 0, 34);
+      for (const s of [-1, 1]) mane.add(ball(0.045, 0.8, 1.7, 0.7), coat, s * 0.07, 0.5, 0.07).add(ball(0.03), BLACK, s * 0.1, 0.4, 0.19);
+      for (let i = 0; i < 5; i++) mane.add(ball(0.062), hair, 0, 0.48 - i * 0.1, -0.02 - i * 0.022);
+      torso.add(ball(0.165, 1, 1.15, 0.9), SUGAR, 0, 0.13, 0).add(slab(0.06, 0.3, 0.02), JAM, 0.03, 0.15, 0.14, 0, 0, 34);
       skull(0.13, 0.95);
       face(0.13);
       head
@@ -5977,12 +5986,13 @@ function planOf(kind, side) {
         .add(tube(0.2, 0.3, 0.3, 4).scale(0.95, 1, 1.35), coat, 0, 0.02, 0, 0, 45)
         .add(slab(0.3, 0.03, 0.5), PAPER, 0, 0.16, -0.03)
         .add(spike(0.09, 0.42), hair, 0, 0.02, -0.4, 200);
-      m.add(tube(0.075, 0.15, 0.42, 4), coat, 0, 0.17, 0.03, 18, 45)
+      mane
+        .add(tube(0.075, 0.15, 0.42, 4), coat, 0, 0.17, 0.03, 18, 45)
         .add(tube(0.055, 0.14, 0.42, 4), coat, 0, 0.36, 0.2, 112, 45)
         .add(slab(0.03, 0.44, 0.07), hair, 0, 0.27, -0.075, 18);
       for (const s of [-1, 1])
-        m.add(spike(0.05, 0.19), hair, s * 0.065, 0.53, 0.05, -8).add(slab(0.02, 0.035, 0.05), PAPER, s * 0.09, 0.42, 0.17);
-      t.add(tube(0.13, 0.17, 0.32, 4), SOOT, 0, 0.13, 0, 0, 45).add(slab(0.2, 0.05, 0.02), WAX, 0, 0.18, 0.12, 0, 0, 30);
+        mane.add(spike(0.05, 0.19), hair, s * 0.065, 0.53, 0.05, -8).add(slab(0.02, 0.035, 0.05), PAPER, s * 0.09, 0.42, 0.17);
+      torso.add(tube(0.13, 0.17, 0.32, 4), SOOT, 0, 0.13, 0, 0, 45).add(slab(0.2, 0.05, 0.02), WAX, 0, 0.18, 0.12, 0, 0, 30);
       skull(0.12);
       face(0.12);
       head
@@ -6016,7 +6026,7 @@ function planOf(kind, side) {
         )
         .add(hoopOf(0.285, 0.028), JAM, 0, -0.08, 0, 90)
         .add(slab(0.12, 0.46, 0.02), JAM, 0, 0.1, 0.235, -14);
-      t.add(ball(0.17, 1, 0.95, 0.85), SUGAR, 0, 0.1, 0).add(hoopOf(0.12, 0.045), JAM, 0, 0.21, 0, 90);
+      torso.add(ball(0.17, 1, 0.95, 0.85), SUGAR, 0, 0.1, 0).add(hoopOf(0.12, 0.045), JAM, 0, 0.21, 0, 90);
       skull(0.135);
       face(0.135);
       for (const s of [-1, 1]) head.add(ball(0.17, 1, 1.5, 0.42), CREAM, 0, 0.45, s * 0.055, s * 13);
@@ -6050,7 +6060,7 @@ function planOf(kind, side) {
         .add(tube(0.15, 0.33, 0.5, 4), SOOT, 0, 0.12, 0, 0, 45)
         .add(slab(0.11, 0.48, 0.02), PAPER, 0, 0.12, 0.185, -14)
         .add(slab(0.05, 0.03, 0.03), WAX, 0, 0.0, 0.215);
-      t.add(tube(0.13, 0.16, 0.26, 4), SOOT, 0, 0.1, 0, 0, 45).add(slab(0.27, 0.05, 0.24), PAPER, 0, 0.215, 0);
+      torso.add(tube(0.13, 0.16, 0.26, 4), SOOT, 0, 0.1, 0, 0, 45).add(slab(0.27, 0.05, 0.24), PAPER, 0, 0.215, 0);
       skull(0.125, 1.08);
       face(0.125);
       for (const s of [-1, 1])
@@ -6072,7 +6082,7 @@ function planOf(kind, side) {
     const brick = mix(CRUST, JAM, 0.35);
     const pale = mix(CRUST, CREAM, 0.72);
     if (loaf) {
-      t.add(
+      torso.add(
         turned(
           [
             [0, 0],
@@ -6092,7 +6102,7 @@ function planOf(kind, side) {
       for (let row = 0; row < 5; row++)
         for (let i = 0; i < 9; i++)
           if ((row > 2 || Math.abs(((i * 40 + row * 20 + 180) % 360) - 180) > 45) && (i + row) % 2 === 0)
-            t.add(
+            torso.add(
               slab(0.13, 0.08, 0.03),
               brick,
               Math.sin((i * 40 + row * 20) * RAD) * (0.352 - row * 0.01),
@@ -6101,11 +6111,12 @@ function planOf(kind, side) {
               0,
               i * 40 + row * 20,
             );
-      t.add(slab(0.3, 0.22, 0.04), BLACK, 0, 0.18, 0.315)
+      torso
+        .add(slab(0.3, 0.22, 0.04), BLACK, 0, 0.18, 0.315)
         .add(tube(0.15, 0.15, 0.04, 18), BLACK, 0, 0.29, 0.315, 90)
         .add(ball(0.09, 1.2, 0.8, 0.4), EMBER, 0, 0.17, 0.33);
       set('door', 0.16, 0.18, 0.35);
-      on('door')
+      lumpOf('door')
         .add(slab(0.32, 0.22, 0.035), CRUST, -0.16, 0, 0)
         .add(tube(0.16, 0.16, 0.035, 18), CRUST, -0.16, 0.11, 0, 90)
         .add(ball(0.03), GILT, -0.27, 0.02, 0.03)
@@ -6123,24 +6134,27 @@ function planOf(kind, side) {
           i * 60 + 30,
         );
       for (const s of [-1, 1])
-        t.add(ball(0.062, 1, 1.15, 0.6), WHITE, s * 0.1, 0.61, 0.295)
+        torso
+          .add(ball(0.062, 1, 1.15, 0.6), WHITE, s * 0.1, 0.61, 0.295)
           .add(ball(0.034, 1, 1, 0.7), BLACK, s * 0.09, 0.605, 0.332)
           .add(slab(0.13, 0.035, 0.04), brick, s * 0.1, 0.7, 0.305, 0, 0, s * 12);
-      t.add(ball(0.05, 1.2, 0.9, 1), JAM, 0, 0.53, 0.33);
+      torso.add(ball(0.05, 1.2, 0.9, 1), JAM, 0, 0.53, 0.33);
       tool.add(tube(0.02, 0.02, 0.6, 8), CRUST, 0, 0.18, 0).add(ball(0.13, 1, 1.3, 0.14), CREAM, 0, 0.58, 0);
     } else {
-      t.add(slab(0.62, 0.78, 0.5), SLATE, 0, 0.38, 0)
+      torso
+        .add(slab(0.62, 0.78, 0.5), SLATE, 0, 0.38, 0)
         .add(slab(0.64, 0.03, 0.52), STEEL, 0, 0.02, 0)
         .add(slab(0.64, 0.03, 0.52), STEEL, 0, 0.75, 0)
         .add(slab(0.54, 0.24, 0.02), SOOT, 0, 0.16, 0.25)
         .add(slab(0.54, 0.2, 0.03), STEEL, 0, 0.41, 0.255)
         .add(slab(0.2, 0.03, 0.05), PAPER, 0, 0.41, 0.28);
       for (const s of [-1, 1])
-        t.add(ball(0.055, 1, 1.05, 0.5), WHITE, s * 0.12, 0.62, 0.255)
+        torso
+          .add(ball(0.055, 1, 1.05, 0.5), WHITE, s * 0.12, 0.62, 0.255)
           .add(slab(0.05, 0.05, 0.03), BLACK, s * 0.11, 0.615, 0.285)
           .add(slab(0.15, 0.035, 0.05), PAPER, s * 0.12, 0.69, 0.26, 0, 0, s * 20);
       set('door', 0, 0.16, 0.26);
-      on('door')
+      lumpOf('door')
         .add(slab(0.54, 0.24, 0.03), STEEL, 0, 0, 0)
         .add(slab(0.2, 0.03, 0.05), PAPER, 0, 0.02, 0.03)
         .add(slab(0.5, 0.2, 0.3), SOOT, 0, -0.01, -0.16)
@@ -6182,7 +6196,8 @@ function planOf(kind, side) {
             Math.cos(i * 0.7) * r * 0.97,
           );
       }
-      t.add(ball(0.135, 1, 1.2, 0.85), JAM, 0, 0.09, 0)
+      torso
+        .add(ball(0.135, 1, 1.2, 0.85), JAM, 0, 0.09, 0)
         .add(ball(0.1, 1.45, 0.5, 0.8), SUGAR, 0, 0.2, 0.02)
         .add(tube(0.04, 0.05, 0.1), skin, 0, 0.27, 0);
       skull(0.13, 1.02);
@@ -6210,10 +6225,11 @@ function planOf(kind, side) {
           0,
           i * 45 + 22.5,
         );
-      t.add(tube(0.14, 0.09, 0.26, 6), WAX, 0, 0.1, 0)
+      torso
+        .add(tube(0.14, 0.09, 0.26, 6), WAX, 0, 0.1, 0)
         .add(slab(0.4, 0.05, 0.13), PAPER, 0, 0.21, 0)
         .add(tube(0.035, 0.04, 0.12, 6), skin, 0, 0.27, 0);
-      for (const s of [-1, 0, 1]) t.add(tube(0.001, 0.11, 0.3, 4).scale(1, 1, 0.12), PAPER, s * 0.12, 0.33, -0.12, -12, 0, s * -24);
+      for (const s of [-1, 0, 1]) torso.add(tube(0.001, 0.11, 0.3, 4).scale(1, 1, 0.12), PAPER, s * 0.12, 0.33, -0.12, -12, 0, s * -24);
       skull(0.115, 1.12);
       face(0.115, { nose: 0.8 });
       head
@@ -6248,12 +6264,14 @@ function planOf(kind, side) {
     legs(loaf ? 0.13 : 0.1, 0, 0.36, 0.068, loaf ? CREAM : SOOT, loaf ? JAM : BLACK);
     const cape = loaf ? JAM : WAX;
     if (loaf) {
-      t.add(ball(0.29, 1, 1.02, 0.95), SUGAR, 0, 0.17, 0.02)
+      torso
+        .add(ball(0.29, 1, 1.02, 0.95), SUGAR, 0, 0.17, 0.02)
         .add(hoopOf(0.285, 0.035), CRUST, 0, 0.08, 0.02, 90)
         .add(slab(0.09, 0.08, 0.04), GILT, 0, 0.08, 0.31)
         .add(ball(0.2, 1.25, 0.7, 0.95), SUGAR, 0, 0.4, 0);
-      for (const y of [0.2, 0.3]) t.add(ball(0.025), JAM, 0, y, 0.3 - (y - 0.2) * 0.4);
-      t.add(new THREE.CylinderGeometry(0.2, 0.36, 0.72, 18, 1, true, Math.PI * 0.62, Math.PI * 0.76), cape, 0, 0.12, -0.02)
+      for (const y of [0.2, 0.3]) torso.add(ball(0.025), JAM, 0, y, 0.3 - (y - 0.2) * 0.4);
+      torso
+        .add(new THREE.CylinderGeometry(0.2, 0.36, 0.72, 18, 1, true, Math.PI * 0.62, Math.PI * 0.76), cape, 0, 0.12, -0.02)
         .add(
           new THREE.CylinderGeometry(0.19, 0.345, 0.72, 18, 1, true, Math.PI * 0.62, Math.PI * 0.76).scale(-1, 1, 1),
           cape,
@@ -6273,11 +6291,12 @@ function planOf(kind, side) {
       for (let i = 0; i < 5; i++) tool.add(slab(0.075, 0.018, 0.03), CREAM, 0, 0.02 + i * 0.11, 0.045, 0, 0, 28);
     } else {
       hips.add(tube(0.19, 0.29, 0.34, 4), SLATE, 0, 0.0, 0, 0, 45);
-      t.add(tube(0.25, 0.2, 0.52, 4), SLATE, 0, 0.24, 0, 0, 45)
+      torso
+        .add(tube(0.25, 0.2, 0.52, 4), SLATE, 0, 0.24, 0, 0, 45)
         .add(slab(0.1, 0.46, 0.02), PAPER, 0, 0.26, 0.168, 4)
         .add(slab(0.5, 0.09, 0.3), SOOT, 0, 0.5, 0);
-      for (const y of [0.12, 0.24, 0.36]) t.add(slab(0.035, 0.035, 0.03), GILT, 0, y, 0.185);
-      t.add(slab(0.46, 0.9, 0.03), cape, 0, 0.04, -0.215, 9).add(slab(0.44, 0.1, 0.14), PAPER, 0, 0.54, -0.11);
+      for (const y of [0.12, 0.24, 0.36]) torso.add(slab(0.035, 0.035, 0.03), GILT, 0, y, 0.185);
+      torso.add(slab(0.46, 0.9, 0.03), cape, 0, 0.04, -0.215, 9).add(slab(0.44, 0.1, 0.14), PAPER, 0, 0.54, -0.11);
       skull(0.135, 1.15);
       face(0.135, { nose: 1.2 });
       head
@@ -6300,7 +6319,7 @@ function planOf(kind, side) {
     }
     arms(loaf ? 0.27 : 0.25, loaf ? 0.41 : 0.47, 0.48, 0.056, loaf ? SUGAR : SLATE);
   }
-  return { pieces: Object.fromEntries(Object.entries(L).map(([name, lump]) => [name, lump.done()])), put };
+  return { pieces: Object.fromEntries(Object.entries(lumps).map(([name, lump]) => [name, lump.done()])), put };
 }
 
 const _plans = new Map();
@@ -6326,8 +6345,8 @@ function person(kind, side) {
 }
 
 // Puts a body into the pose `at` (see poses.js). Whole-body places are in board squares, turns in degrees.
-function pose(p, at) {
-  const { root, j } = p;
+function pose(body, at) {
+  const { root, j } = body;
   root.visible = at.show > 0;
   root.position.set(at.x, at.y, at.z);
   root.rotation.y = at.yaw * RAD;
@@ -6348,7 +6367,7 @@ function pose(p, at) {
   j.shinL.rotation.x = at.lk * RAD;
   if (j.mane) j.mane.rotation.x = at.mane * RAD;
   if (j.door) {
-    if (p.side) j.door.position.z = 0.26 + at.door * 0.26;
+    if (body.side) j.door.position.z = 0.26 + at.door * 0.26;
     else j.door.rotation.y = at.door * 115 * RAD;
   }
 }
@@ -6613,7 +6632,7 @@ function buildStage() {
   top.rotation.x = -Math.PI / 2;
   top.castShadow = false;
   const letter = (text, x, z) => {
-    const m = put(
+    const sign = put(
       board,
       new THREE.PlaneGeometry(0.42, 0.42),
       new THREE.MeshBasicMaterial({
@@ -6631,9 +6650,9 @@ function buildStage() {
       z,
       false,
     );
-    m.position.y = -0.02;
-    m.rotation.x = -Math.PI / 2;
-    labels.push(m);
+    sign.position.y = -0.02;
+    sign.rotation.x = -Math.PI / 2;
+    labels.push(sign);
   };
   for (let i = 0; i < 8; i++)
     for (const s of [-1, 1]) {
@@ -6649,8 +6668,8 @@ function buildStage() {
   const square = new THREE.PlaneGeometry(0.98, 0.98);
   // A dot where a piece may go, four corners round one it may take: shape says it, not only colour.
   {
-    const o = 0.49;
-    const i = 0.42;
+    const outer = 0.49;
+    const inner = 0.42;
     const l = 0.2;
     for (const [sx, sy] of [
       [1, 1],
@@ -6659,12 +6678,12 @@ function buildStage() {
       [-1, 1],
     ]) {
       const p = [
-        [o, o],
-        [o, o - l],
-        [i, o - l],
-        [i, i],
-        [o - l, i],
-        [o - l, o],
+        [outer, outer],
+        [outer, outer - l],
+        [inner, outer - l],
+        [inner, inner],
+        [outer - l, inner],
+        [outer - l, outer],
       ].map(([a, b]) => new THREE.Vector2(a * sx, b * sy));
       marksShapes.push(new THREE.Shape(p));
     }
@@ -6684,7 +6703,7 @@ function buildStage() {
   // What each person stands on, except in a fight: pale and round for the Loaf, dark and square for the Ledger.
   signs = {
     stands: [0, 1].map(side => {
-      const m = new THREE.InstancedMesh(
+      const disc = new THREE.InstancedMesh(
         side ? new THREE.BoxGeometry(0.78, 0.035, 0.78) : new THREE.CylinderGeometry(0.42, 0.44, 0.035, 32),
         matte(side ? mix(SOOT, '#000000', 0.25) : SUGAR, 0.5),
         20,
@@ -6694,12 +6713,12 @@ function buildStage() {
         matte(side ? PAPER : CRUST, 0.5),
         20,
       );
-      for (const o of [m, rim]) {
+      for (const o of [disc, rim]) {
         o.frustumCulled = false;
         o.receiveShadow = true;
         board.add(o);
       }
-      return [m, rim];
+      return [disc, rim];
     }),
     art: [0, 1].map(side =>
       [0, 1, 2, 3, 4, 5, 6].map(
@@ -6821,28 +6840,28 @@ const leave = a => {
 
 // The taken sit along the sides of the board, on the side of whoever took them.
 function bench(kind, side) {
-  const n = benched.filter(b => b.side === side).length;
+  const count = benched.filter(b => b.side === side).length;
   const p = person(kind, side);
   const right = side ? 1 : -1;
   const small = 0.72;
-  const a = {
+  const actor = {
     ...p,
     at: {
       ...REST,
       ...PLACE,
       ...POSES.sit,
       tool: 0,
-      x: right * (5.15 + (n > 7 ? 0.85 : 0)),
-      z: right * (3.6 - (n % 8) * 0.98),
+      x: right * (5.15 + (count > 7 ? 0.85 : 0)),
+      z: right * (3.6 - (count % 8) * 0.98),
       y: -0.5 - small * p.j.hips.position.y * 0.55,
       yaw: right * -90,
       size: small,
     },
   };
-  a.quirk = n * 3.3;
-  board.add(a.root);
-  pose(a, a.at);
-  benched.push(a);
+  actor.quirk = count * 3.3;
+  board.add(actor.root);
+  pose(actor, actor.at);
+  benched.push(actor);
 }
 
 function layout() {
@@ -6852,15 +6871,15 @@ function layout() {
   endFight();
   view.k = 0;
   board.rotation.y = flipped() ? Math.PI : 0;
-  g.p.b.forEach((v, s) => {
+  game.p.b.forEach((v, s) => {
     if (v) enter(v & 7, v >> 3 ? 0 : 1, s);
   });
-  for (const side of [0, 1]) for (const kind of g.gone[side]) bench(kind, side);
+  for (const side of [0, 1]) for (const kind of game.gone[side]) bench(kind, side);
 }
 
 // ---- Walking
 const STRIDE = 2.7;
-function walk(a, way, { gait = 0.9, before } = {}) {
+function walk(actor, way, { gait = 0.9, before } = {}) {
   const length = lengthOf(way);
   const time = length ? Math.min(2.4, 0.15 + length / STRIDE) : 0;
   let from;
@@ -6869,25 +6888,25 @@ function walk(a, way, { gait = 0.9, before } = {}) {
     step(
       time,
       k => {
-        from ??= { ...a.at };
+        from ??= { ...actor.at };
         const e = k < 0.1 ? k * k * 5 : k > 0.9 ? 1 - (1 - k) ** 2 * 5 : 0.05 + (k - 0.1) * 1.125;
         const p = along(way, length * e);
         const yaw = 180 - p.toward / RAD;
         const share = Math.min(1, (k * time) / 0.16);
         const at = { ...REST, ...PLACE, x: p.x - 3.5, z: 3.5 - p.y };
-        at.yaw = a.at.yaw + (((((yaw - a.at.yaw) % 360) + 540) % 360) - 180) * Math.min(1, 0.09 + (k > 0.98 ? 1 : 0));
-        if (a.kind === 2) {
+        at.yaw = actor.at.yaw + (((((yaw - actor.at.yaw) % 360) + 540) % 360) - 180) * Math.min(1, 0.09 + (k > 0.98 ? 1 : 0));
+        if (actor.kind === 2) {
           at.lean = 7;
           at.mane = 8 * Math.sin(stageTime * 13);
           at.y = 0.1 * Math.abs(Math.sin(stageTime * 9));
         }
         stride(at, gait * Math.min(1, Math.sin(Math.min(1, k) * Math.PI) * 4), stageTime);
-        a.at = at;
+        actor.at = at;
         if (share < 1) for (const key of ['ra', 'la', 'tp']) at[key] = from[key] + (at[key] - from[key]) * share;
         const beat = Math.floor((stageTime * 13) / Math.PI);
         if (beat !== stepped && !rushing) {
           stepped = beat;
-          tread(a);
+          tread(actor);
         }
       },
       before,
@@ -6919,8 +6938,8 @@ function endFight() {
 }
 
 // dir: the way the attacker goes, in squares, as { x, y } of length 1. at: the square of the fight.
-function fighting(a, v, at, dir, how, done) {
-  const scene_ = sceneFor(a.kind, v.kind);
+function fighting(actor, victim, at, dir, how, done) {
+  const scene_ = sceneFor(actor.kind, victim.kind);
   const short = how === 'short';
   const start = startOf(scene_, short);
   const length = lengthFor(scene_, short);
@@ -6936,13 +6955,13 @@ function fighting(a, v, at, dir, how, done) {
     length,
     k => {
       if (!from) {
-        from = [{ ...a.at }, { ...v.at }];
+        from = [{ ...actor.at }, { ...victim.at }];
         fight = {
-          a,
-          v,
+          a: actor,
+          v: victim,
           scene: scene_,
           props: scene_.things.map(({ what }) => {
-            const m = thing(what[a.side] ?? what[0], a.side, v.side);
+            const m = thing(what[actor.side] ?? what[0], actor.side, victim.side);
             board.add(m);
             return m;
           }),
@@ -6957,29 +6976,29 @@ function fighting(a, v, at, dir, how, done) {
         if (!calm() && !short) lookAt(cx - sin * 0.45, cz - cos * 0.45, heading);
       }
       const t = start + k * (scene_.end - start);
-      const now = sceneAt(scene_, t, a.side, calm());
+      const now = sceneAt(scene_, t, actor.side, calm());
       const blend = Math.min(1, (k * length) / 0.28);
       const out = Math.min(1, ((1 - k) * length) / 0.2);
-      const home = settled({ ...a, sq: at });
-      a.at = placed(now.a);
-      v.at = placed(now.v);
+      const home = settled({ ...actor, sq: at });
+      actor.at = placed(now.a);
+      victim.at = placed(now.v);
       if (blend < 1) {
-        a.at = mixed(from[0], a.at, blend);
-        v.at = mixed(from[1], v.at, blend);
+        actor.at = mixed(from[0], actor.at, blend);
+        victim.at = mixed(from[1], victim.at, blend);
       }
-      if (out < 1) a.at = mixed(home, a.at, out);
+      if (out < 1) actor.at = mixed(home, actor.at, out);
       now.things.forEach((o, i) => poseThing(fight.props[i], placed(o)));
       if (!rushing)
         for (const [, sound_, { dust: d, shake: s } = {}] of cuesIn(scene_, last < 0 ? start - 0.001 : last, t)) {
           cue(sound_);
-          if (d) puff(cx + d[0] * sin, d[1], cz + d[0] * cos, d[2], v.side);
+          if (d) puff(cx + d[0] * sin, d[1], cz + d[0] * cos, d[2], victim.side);
           if (s && !calm()) shake = Math.max(shake, s);
         }
       last = t;
     },
     () => {
-      leave(v);
-      bench(v.kind, v.side);
+      leave(victim);
+      bench(victim.kind, victim.side);
       endFight();
       view.to = null;
       done?.();
@@ -7215,22 +7234,22 @@ function highFive(a, b) {
   );
 }
 
-function promoting(a, kind, sq) {
+function promoting(actor, kind, square) {
   let after;
   step(
     0.7,
     k => {
-      a.at = settled(a);
-      Object.assign(a.at, { yaw: a.at.yaw + 900 * k * k, tall: 1 + 0.3 * k, wide: 1 - 0.5 * k, y: 0.2 * k }, { ra: 170, la: 170 });
+      actor.at = settled(actor);
+      Object.assign(actor.at, { yaw: actor.at.yaw + 900 * k * k, tall: 1 + 0.3 * k, wide: 1 - 0.5 * k, y: 0.2 * k }, { ra: 170, la: 170 });
     },
     () => {
       if (!rushing) {
-        puff(a.at.x, 0.6, a.at.z, 50, a.side);
+        puff(actor.at.x, 0.6, actor.at.z, 50, actor.side);
         cue('zap');
         cue('ding');
       }
-      leave(a);
-      after = enter(kind, a.side, sq);
+      leave(actor);
+      after = enter(kind, actor.side, square);
     },
   );
   step(0.6, k => {
@@ -7255,23 +7274,23 @@ function finale(winner) {
     2.8,
     k => {
       const t = k * 2.8;
-      for (const a of actors.values()) {
-        if (!start.has(a)) start.set(a, { ...a.at });
-        const home = settled(a);
+      for (const actor of actors.values()) {
+        if (!start.has(actor)) start.set(actor, { ...actor.at });
+        const home = settled(actor);
         const to = { ...home };
         const into = Math.min(1, t * 2.2);
         let p;
         if (winner === null) {
-          p = a.kind === 6 ? 'sit' : 'doze';
-          if (a.kind === 6) to.y = -0.24;
-        } else if (a === king) {
+          p = actor.kind === 6 ? 'sit' : 'doze';
+          if (actor.kind === 6) to.y = -0.24;
+        } else if (actor === king) {
           p = 'kneel';
           to.y = -0.22;
-        } else if (a.side === winner) {
+        } else if (actor.side === winner) {
           p = 'cheer';
-          if (!calm()) to.y = 0.3 * Math.abs(Math.sin(t * 5 + a.quirk)) * Math.min(1, t) * Math.min(1, (2.8 - t) * 3);
+          if (!calm()) to.y = 0.3 * Math.abs(Math.sin(t * 5 + actor.quirk)) * Math.min(1, t) * Math.min(1, (2.8 - t) * 3);
         } else p = 'doze';
-        a.at = mixed(start.get(a), { ...to, ...POSES[p] }, into);
+        actor.at = mixed(start.get(actor), { ...to, ...POSES[p] }, into);
       }
     },
     () => {
@@ -7285,19 +7304,19 @@ function drawStage(dt) {
   stageTime += dt;
   const busy = scenes.length > 0;
   let n = [0, 0];
-  for (const a of actors.values()) {
-    let at = a.at;
-    if (!busy) at = a.at = settled(a);
+  for (const actor of actors.values()) {
+    let at = actor.at;
+    if (!busy) at = actor.at = settled(actor);
     at = { ...at };
-    const inFight = fight && (a === fight.a || a === fight.v);
-    if (!inFight && at.gait === 0 && !finished) idling(a, at);
+    const inFight = fight && (actor === fight.a || actor === fight.v);
+    if (!inFight && at.gait === 0 && !finished) idling(actor, at);
     if (!inFight) {
-      a.sx = damp(a.sx ?? 0, a.aside[0], 9, dt);
-      a.sz = damp(a.sz ?? 0, a.aside[1], 9, dt);
-      a.low = damp(a.low ?? 0, a.duck, 9, dt);
-      at.x += a.sx;
-      at.z += a.sz;
-      at.tall *= 1 - 0.62 * a.low;
+      actor.sx = damp(actor.sx ?? 0, actor.aside[0], 9, dt);
+      actor.sz = damp(actor.sz ?? 0, actor.aside[1], 9, dt);
+      actor.low = damp(actor.low ?? 0, actor.duck, 9, dt);
+      at.x += actor.sx;
+      at.z += actor.sz;
+      at.tall *= 1 - 0.62 * actor.low;
       if (fight) {
         const dx = fight.a.at.x - at.x;
         const dz = fight.a.at.z - at.z;
@@ -7305,16 +7324,16 @@ function drawStage(dt) {
         at.hy = clamp(want, -70, 70);
       }
     }
-    if (a.sq === sel && !busy) {
+    if (actor.sq === sel && !busy) {
       at.y += calm() ? 0.12 : 0.1 + 0.05 * Math.sin(stageTime * 5);
       at.tp -= 6;
     }
-    pose(a, at);
-    a.sign.visible = opt.signs === 1 && at.show > 0;
-    a.sign.position.y = a.tall + 0.35;
+    pose(actor, at);
+    actor.sign.visible = opt.signs === 1 && at.show > 0;
+    actor.sign.position.y = actor.tall + 0.35;
     if (at.show && at.y > -0.3 && !inFight) {
-      const m = n[a.side]++;
-      for (const [i, o] of signs.stands[a.side].entries()) o.setMatrixAt(m, _ms.makeTranslation(at.x, i ? 0.012 : 0.02, at.z));
+      const m = n[actor.side]++;
+      for (const [i, o] of signs.stands[actor.side].entries()) o.setMatrixAt(m, _ms.makeTranslation(at.x, i ? 0.012 : 0.02, at.z));
     }
   }
   for (const [side, pair] of signs.stands.entries())
@@ -7361,7 +7380,7 @@ function work(job) {
 }
 
 const threadSource = () => `${chessRules}\n${chessMind}\nconst rules = chessRules(); let mind = null;\n${work}`;
-let g = null;
+let game = null;
 let at = 12;
 let sel = null;
 let hint = null;
@@ -7369,16 +7388,16 @@ let promo = null;
 let moving = true;
 let told = '';
 let drawn = '';
-const flipped = () => !g.two && g.me === 1;
-const mine = () => match.mine(g);
-const sideNow = () => match.turn(g);
+const flipped = () => !game.two && game.me === 1;
+const mine = () => match.mine(game);
+const sideNow = () => match.turn(game);
 const how = () => FIGHT[opt.fights ?? (calm() ? 1 : 0)];
 function build() {
   buildStage();
 }
 
 const keep = () => {
-  if (!FIXED_SEED) saved.set('state', saveOf(g));
+  if (!FIXED_SEED) saved.set('state', saveOf(game));
 };
 
 function reset() {
@@ -7387,7 +7406,7 @@ function reset() {
   rushing = finished = false;
   view.to = null;
   const old = savedGame();
-  g = (!fresh && old) || match.begin({ two: opt.two, level: opt.level, me: opt.side, clock: CLOCKS[opt.clock] });
+  game = (!fresh && old) || match.begin({ two: opt.two, level: opt.level, me: opt.side, clock: CLOCKS[opt.clock] });
   fresh = false;
   score = 0;
   at = flipped() ? 52 : 12;
@@ -7403,9 +7422,9 @@ function nextTurn() {
   rushing = false;
 }
 
-const inCheck = () => rules.check(g.p, g.p.white);
+const inCheck = () => rules.check(game.p, game.p.white);
 function over() {
-  const end = match.verdict(g);
+  const end = match.verdict(game);
   if (!end) return false;
   const { winner, why } = end;
   finished = true;
@@ -7415,75 +7434,80 @@ function over() {
   else herald(says, 2.2);
   step(0, null, () => {
     rushing = false;
-    const detail = say('after', { why: says, n: Math.ceil(g.list.length / 2) });
+    const detail = say('after', { why: says, n: Math.ceil(game.list.length / 2) });
     if (winner === null) finish(0, say('drawn'), detail);
-    else finish(g.two || winner === g.me ? 1 : -1, g.two ? winsTitle(winner) : say(winner === g.me ? 'victory' : 'defeat'), detail);
+    else
+      finish(
+        game.two || winner === game.me ? 1 : -1,
+        game.two ? winsTitle(winner) : say(winner === game.me ? 'victory' : 'defeat'),
+        detail,
+      );
   });
   return true;
 }
 
 // Plays a move and stages it: the walk, the fight, and whatever else comes with it.
 function commit(m) {
-  const taken = [...g.p.b];
-  const what = match.play(g, m);
+  const taken = [...game.p.b];
+  const what = match.play(game, m);
   const { from, to, kind, side, victim, passing, castles, promotion } = what;
-  const a = actors.get(from);
-  const v = victim ? actors.get(victim.at) : null;
+  const actor = actors.get(from);
+  const loser = victim ? actors.get(victim.at) : null;
   const style = how();
   sel = hint = promo = null;
   $('promote').hidden = true;
   tell(spokenMove(what));
   actors.delete(from);
-  if (v) actors.delete(victim.at);
-  a.sq = to;
-  actors.set(to, a);
+  if (loser) actors.delete(victim.at);
+  actor.sq = to;
+  actors.set(to, actor);
   taken[from] = 0;
   sound(300, 0.05, 'triangle', 380, 0.1);
-  if (!v) walk(a, wayRound(taken, from, to));
+  if (!loser) walk(actor, wayRound(taken, from, to));
   else if (style === 'none') {
     const dir = approach(taken, from, victim.at);
-    walk(a, wayTo(taken, from, victim.at, dir));
+    walk(actor, wayTo(taken, from, victim.at, dir));
     let start;
     step(
       0.3,
       k => {
-        start ??= { ...v.at };
-        v.at = { ...start, size: 1 - k * 0.95, y: 0.4 * k };
+        start ??= { ...loser.at };
+        loser.at = { ...start, size: 1 - k * 0.95, y: 0.4 * k };
       },
       () => {
         if (!rushing) {
-          puff(X(victim.at), 0.5, Z(victim.at), 40, v.side);
+          puff(X(victim.at), 0.5, Z(victim.at), 40, loser.side);
           cue('pop');
         }
-        leave(v);
-        bench(v.kind, v.side);
+        leave(loser);
+        bench(loser.kind, loser.side);
       },
     );
-    walk(a, [
+    walk(actor, [
       { x: (victim.at % 8) - dir.x, y: (victim.at >> 3) - dir.y },
       { x: to % 8, y: to >> 3 },
     ]);
   } else {
     const dir = approach(taken, from, victim.at);
-    walk(a, wayTo(taken, from, victim.at, dir));
-    actors.set(-1, v); // still on the stage, on no square
-    fighting(a, v, victim.at, dir, style, () => actors.delete(-1));
+    walk(actor, wayTo(taken, from, victim.at, dir));
+    actors.set(-1, loser); // still on the stage, on no square
+    fighting(actor, loser, victim.at, dir, style, () => actors.delete(-1));
     if (passing)
-      walk(a, [
+      walk(actor, [
         { x: victim.at % 8, y: victim.at >> 3 },
         { x: to % 8, y: to >> 3 },
       ]);
   }
-  turnHome(a);
+  turnHome(actor);
   if (castles) {
     const rook = actors.get(castles.from);
     actors.delete(castles.from);
     rook.sq = castles.to;
     actors.set(castles.to, rook);
     castling(rook, castles.from, castles.to);
-    highFive(a, rook);
+    highFive(actor, rook);
   }
-  if (promotion) promoting(a, promotion, to);
+  if (promotion) promoting(actor, promotion, to);
   step(0, null, () => {
     nextTurn();
     if (over()) return;
@@ -7518,14 +7542,14 @@ const standing = () =>
     [
       $('turn').textContent,
       inCheck() && say('check'),
-      g.list.length && say('lastWas', { from: square(g.list.at(-1) & 63), to: square((g.list.at(-1) >> 6) & 63) }),
-      g.clock && say('timeLeft', { a: SIDES[0], x: clockText(0), b: SIDES[1], y: clockText(1) }),
+      game.list.length && say('lastWas', { from: square(game.list.at(-1) & 63), to: square((game.list.at(-1) >> 6) & 63) }),
+      game.clock && say('timeLeft', { a: SIDES[0], x: clockText(0), b: SIDES[1], y: clockText(1) }),
       ...[0, 1].map(side =>
         say('stand', {
           who: SIDES[side],
           list: listed(
             [6, 5, 4, 3, 2, 1].flatMap(kind =>
-              [...g.p.b.keys()].filter(s => g.p.b[s] === (kind | (side ? 0 : 8))).map(s => `${PIECES[kind]} ${square(s)}`),
+              [...game.p.b.keys()].filter(s => game.p.b[s] === (kind | (side ? 0 : 8))).map(s => `${PIECES[kind]} ${square(s)}`),
             ),
             LANG,
           ),
@@ -7535,13 +7559,13 @@ const standing = () =>
     LANG,
   );
 function readOut(idle) {
-  const froms = new Set(g.moves.map(m => m & 63));
+  const froms = new Set(game.moves.map(m => m & 63));
   const lands = new Set(sel === null ? [] : open().map(m => (m >> 6) & 63));
   mirror(
     say('board'),
     Array.from({ length: 64 }, (_, i) => {
       const s = seen(i);
-      const v = g.p.b[s];
+      const v = game.p.b[s];
       return listed(
         [
           square(s),
@@ -7563,12 +7587,12 @@ function readOut(idle) {
 
 const resting = () => state === 'playing' && !moving && !fight;
 // Choosing a move: a piece, then where it goes, then, at the far end, what the pawn becomes.
-const open = () => (sel === null ? [] : g.moves.filter(m => (m & 63) === sel));
+const open = () => (sel === null ? [] : game.moves.filter(m => (m & 63) === sel));
 function press(s) {
   const list = open().filter(m => ((m >> 6) & 63) === s);
   if (list.length === 1) return commit(list[0]);
   if (list.length) return askPromotion(s);
-  const v = g.p.b[s];
+  const v = game.p.b[s];
   const own = v && (v >> 3 ? 0 : 1) === sideNow();
   if (own && s !== sel) {
     sel = s;
@@ -7620,20 +7644,20 @@ function promoteTo(k) {
 
 function undo() {
   hush();
-  const n = match.undo(g);
+  const n = match.undo(game);
   if (!n) return void sound(150, 0.09, 'triangle', 110, 0.12);
   scenes = [];
   rushing = finished = false;
   view.to = null;
   layout();
   nextTurn();
-  if (g.list.length) keep();
+  if (game.list.length) keep();
   else saved.remove_('state');
   sound(400, 0.1, 'triangle', 280, 0.12);
   tell(say('undone', { n }));
 }
 
-const think = (job, done) => ask({ p: g.p, past: g.past, list: g.list, seed: 1 + Math.floor(random() * 1e9), ...job }, done);
+const think = (job, done) => ask({ p: game.p, past: game.past, list: game.list, seed: 1 + Math.floor(random() * 1e9), ...job }, done);
 function askHint() {
   if (waiting || answer) return;
   think({ level: 3, ms: 700 }, r => {
@@ -7641,7 +7665,7 @@ function askHint() {
     sel = hint & 63;
     at = (hint >> 6) & 63;
     sound(880, 0.1, 'triangle', 990, 0.1);
-    urge(say('hintSays', { piece: PIECES[g.p.b[sel] & 7], from: square(sel), to: square(at) }));
+    urge(say('hintSays', { piece: PIECES[game.p.b[sel] & 7], from: square(sel), to: square(at) }));
   });
 }
 
@@ -7691,13 +7715,14 @@ function update(dt) {
   }
   hear();
   if (scenes.length) return;
-  if (match.pass(g, dt)) {
+  if (match.pass(game, dt)) {
     hush();
     over();
     return;
   }
   if (!mine()) {
-    if (!waiting && !answer) think({ level: g.level, book: g.level > 0 }, r => commit(g.moves.includes(r.move) ? r.move : g.moves[0]));
+    if (!waiting && !answer)
+      think({ level: game.level, book: game.level > 0 }, r => commit(game.moves.includes(r.move) ? r.move : game.moves[0]));
     return;
   }
   const dc = (wasPressed('right') ? 1 : 0) - (wasPressed('left') ? 1 : 0);
@@ -7730,9 +7755,9 @@ function update(dt) {
   }
 }
 
-const pausesAway = () => !!g?.clock; // a clock never runs while the player is in another window
+const pausesAway = () => !!game?.clock; // a clock never runs while the player is in another window
 const clockText = side => {
-  const t = Math.ceil(g.time[side]);
+  const t = Math.ceil(game.time[side]);
   return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
 };
 
@@ -7743,7 +7768,7 @@ function draw(dt) {
   const playing = state === 'playing';
   const stirring = drawStage(state === 'paused' || state === 'options' || state === 'help' ? 0 : dt);
   const idle = playing && mine() && !scenes.length && !finished;
-  const now = [g.list.length, sel, hint, promo?.to, at, idle, state].join();
+  const now = [game.list.length, sel, hint, promo?.to, at, idle, state].join();
   moving = stirring || now !== drawn || view.k > 0;
   drawn = now;
   shadows(stirring || !calm() || now !== told || !playing);
@@ -7755,11 +7780,11 @@ function draw(dt) {
       m.position.z = Z(s);
     }
   };
-  const last = g.list.at(-1);
+  const last = game.list.at(-1);
   const lands = idle ? [...new Set(open().map(m => (m >> 6) & 63))] : [];
-  const quiet = lands.filter(s => !g.p.b[s] && !(s === g.p.ep && (g.p.b[sel] & 7) === 1));
+  const quiet = lands.filter(s => !game.p.b[s] && !(s === game.p.ep && (game.p.b[sel] & 7) === 1));
   const takes = lands.filter(s => !quiet.includes(s));
-  const king = idle && inCheck() ? [...g.p.b].indexOf(6 | (g.p.white ? 8 : 0)) : null;
+  const king = idle && inCheck() ? [...game.p.b].indexOf(6 | (game.p.white ? 8 : 0)) : null;
   marks.last.forEach((m, i) => lay(m, last === undefined || scenes.length ? null : i ? (last >> 6) & 63 : last & 63));
   marks.dots.forEach((m, i) => lay(m, quiet[i]));
   marks.takes.forEach((m, i) => lay(m, takes[i]));
@@ -7773,7 +7798,7 @@ function draw(dt) {
   }
   document.body.classList.toggle('playing', playing);
   if (heraldTimer > 0 && (heraldTimer -= dt) <= 0) $('herald').classList.remove('show');
-  const text = say(g.two ? 'turnOf' : mine() ? 'yourTurn' : 'thinks', { who: SIDES[sideNow()] });
+  const text = say(game.two ? 'turnOf' : mine() ? 'yourTurn' : 'thinks', { who: SIDES[sideNow()] });
   if (!scenes.length) put_('turn', text);
   if (!playing) heard = '';
   else if (heard !== text && !scenes.length) {
@@ -7786,11 +7811,11 @@ function draw(dt) {
   }
   $('lastmove').hidden = last === undefined;
   if (last !== undefined) put_('lastmove', `${square(last & 63)}–${square((last >> 6) & 63)}`);
-  $('clocks').hidden = !g.clock;
-  if (g.clock) put_('clocks', `${SIDES[0]} ${clockText(0)} · ${SIDES[1]} ${clockText(1)}`);
-  put_('foe', g.two ? say('twoPlayers') : LEVEL_NAMES[g.level]);
+  $('clocks').hidden = !game.clock;
+  if (game.clock) put_('clocks', `${SIDES[0]} ${clockText(0)} · ${SIDES[1]} ${clockText(1)}`);
+  put_('foe', game.two ? say('twoPlayers') : LEVEL_NAMES[game.level]);
   put_('tip', !idle ? '' : promo ? say('promote') : sel !== null ? say('tipLand') : say(inCheck() ? 'tipCheck' : 'tipPiece'));
-  const reads = [g.list.length, sel, at, idle].join();
+  const reads = [game.list.length, sel, at, idle].join();
   if (reads !== told) {
     told = reads;
     readOut(idle);

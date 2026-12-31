@@ -93,7 +93,7 @@ export function chessMind(rules, clock = () => performance.now()) {
     }
 
   // Stryker disable ArrayDeclaration: `load` sets all of these anew
-  const b = new Int8Array(64);
+  const board = new Int8Array(64);
   const kings = [0, 0];
   const undo = [];
   const path1 = new Int32Array(1024);
@@ -103,28 +103,28 @@ export function chessMind(rules, clock = () => performance.now()) {
   let castle = 0;
   let ep = 0;
   let half = 0;
-  let h1 = 0;
-  let h2 = 0;
+  let hashA = 0;
+  let hashB = 0;
   let early = 0;
   let late = 0;
   let bulk = 0;
   let ply0 = 0;
   function set(s, piece) {
-    b[s] = piece;
+    board[s] = piece;
     const i = (piece << 6) | s;
-    h1 ^= PIECE1[i];
-    h2 ^= PIECE2[i];
+    hashA ^= PIECE1[i];
+    hashB ^= PIECE2[i];
     early += EARLY[i];
     late += LATE[i];
     bulk += WEIGHT[piece & 7];
     if ((piece & 7) === KING) kings[piece >> 3] = s;
   }
   function clear(s) {
-    const piece = b[s];
+    const piece = board[s];
     const i = (piece << 6) | s;
-    b[s] = 0;
-    h1 ^= PIECE1[i];
-    h2 ^= PIECE2[i];
+    board[s] = 0;
+    hashA ^= PIECE1[i];
+    hashB ^= PIECE2[i];
     early -= EARLY[i];
     late -= LATE[i];
     bulk -= WEIGHT[piece & 7];
@@ -134,15 +134,15 @@ export function chessMind(rules, clock = () => performance.now()) {
     const back = mine ? -8 : 8;
     const pawn = PAWN | mine;
     const x = s % 8;
-    return (x > 0 && b[s + back - 1] === pawn) || (x < 7 && b[s + back + 1] === pawn) ? s : -1;
+    return (x > 0 && board[s + back - 1] === pawn) || (x < 7 && board[s + back + 1] === pawn) ? s : -1;
   }
   const salted = () => {
-    h1 ^= CASTLE1[castle] ^ EP1[ep + 1];
-    h2 ^= CASTLE2[castle] ^ EP2[ep + 1];
+    hashA ^= CASTLE1[castle] ^ EP1[ep + 1];
+    hashB ^= CASTLE2[castle] ^ EP2[ep + 1];
   };
   function load(p) {
-    b.fill(0);
-    h1 = h2 = early = late = bulk = 0;
+    board.fill(0);
+    hashA = hashB = early = late = bulk = 0;
     undo.length = 0;
     mine = p.white ? 8 : 0;
     castle = p.castle;
@@ -153,65 +153,65 @@ export function chessMind(rules, clock = () => performance.now()) {
     ep = passing(p.ep);
     salted();
     if (!mine) {
-      h1 ^= TURN1;
-      h2 ^= TURN2;
+      hashA ^= TURN1;
+      hashB ^= TURN2;
     }
   }
-  function make(m) {
-    const f = m & 63;
-    const t = (m >> 6) & 63;
-    const piece = b[f];
+  function make(move) {
+    const origin = move & 63;
+    const target = (move >> 6) & 63;
+    const piece = board[origin];
     const kind = piece & 7;
-    const taken = b[t];
-    undo.push([m, taken, castle, ep, half, h1, h2, early, late, bulk, piece]);
+    const taken = board[target];
+    undo.push([move, taken, castle, ep, half, hashA, hashB, early, late, bulk, piece]);
     salted();
     half++;
     if (taken) {
-      clear(t);
+      clear(target);
       half = 0;
     }
-    clear(f);
-    set(t, m >> 12 ? (m >> 12) | mine : piece);
+    clear(origin);
+    set(target, move >> 12 ? (move >> 12) | mine : piece);
     const was = ep;
     ep = -1;
-    castle &= RIGHTS[f] & RIGHTS[t];
+    castle &= RIGHTS[origin] & RIGHTS[target];
     if (kind === PAWN) {
       half = 0;
-      if (t === was) clear(t + (mine ? -8 : 8));
-    } else if (kind === KING && Math.abs(t - f) === 2) {
-      const rook = t - f === 2 ? f + 3 : f - 4;
+      if (target === was) clear(target + (mine ? -8 : 8));
+    } else if (kind === KING && Math.abs(target - origin) === 2) {
+      const rook = target - origin === 2 ? origin + 3 : origin - 4;
       clear(rook);
-      set((f + t) / 2, ROOK | mine);
+      set((origin + target) / 2, ROOK | mine);
     }
     mine ^= 8;
-    if (kind === PAWN && Math.abs(t - f) === 16) ep = passing((f + t) / 2);
+    if (kind === PAWN && Math.abs(target - origin) === 16) ep = passing((origin + target) / 2);
     salted();
-    h1 ^= TURN1;
-    h2 ^= TURN2;
+    hashA ^= TURN1;
+    hashB ^= TURN2;
   }
   function takeBack() {
-    const [m, taken, castle_, ep_, half_, a1, a2, early_, late_, bulk_, piece] = undo.pop();
-    const f = m & 63;
-    const t = (m >> 6) & 63;
+    const [m, taken, castle_, ep_, half_, hashA_, hashB_, early_, late_, bulk_, piece] = undo.pop();
+    const origin = m & 63;
+    const target = (m >> 6) & 63;
     const kind = piece & 7;
     mine ^= 8;
-    b[f] = piece;
-    b[t] = taken;
+    board[origin] = piece;
+    board[target] = taken;
     if (kind === KING) {
-      kings[mine >> 3] = f;
-      if (Math.abs(t - f) === 2) {
-        b[(f + t) / 2] = 0;
-        b[t - f === 2 ? f + 3 : f - 4] = ROOK | mine;
+      kings[mine >> 3] = origin;
+      if (Math.abs(target - origin) === 2) {
+        board[(origin + target) / 2] = 0;
+        board[target - origin === 2 ? origin + 3 : origin - 4] = ROOK | mine;
       }
     }
     // Stryker disable ConditionalExpression: onto a passed square another piece leaves the pawn behind it as it was
-    if (kind === PAWN && t === ep_) b[t + (mine ? -8 : 8)] = PAWN | (mine ^ 8);
+    if (kind === PAWN && target === ep_) board[target + (mine ? -8 : 8)] = PAWN | (mine ^ 8);
     // Stryker restore ConditionalExpression
     castle = castle_;
     ep = ep_;
     half = half_;
-    h1 = a1;
-    h2 = a2;
+    hashA = hashA_;
+    hashB = hashB_;
     early = early_;
     late = late_;
     bulk = bulk_;
@@ -221,12 +221,12 @@ export function chessMind(rules, clock = () => performance.now()) {
     const x = s % 8;
     const back = by ? s - 8 : s + 8;
     const pawn = PAWN | by;
-    if ((x > 0 && b[back - 1] === pawn) || (x < 7 && b[back + 1] === pawn)) return true; // off the board reads as nothing
-    for (const t of LEAPS[s]) if (b[t] === (KNIGHT | by)) return true;
-    for (const t of STEPS[s]) if (b[t] === (KING | by)) return true;
+    if ((x > 0 && board[back - 1] === pawn) || (x < 7 && board[back + 1] === pawn)) return true; // off the board reads as nothing
+    for (const t of LEAPS[s]) if (board[t] === (KNIGHT | by)) return true;
+    for (const t of STEPS[s]) if (board[t] === (KING | by)) return true;
     for (let d = 0; d < 8; d++)
       for (const t of RAYS[s][d]) {
-        const piece = b[t];
+        const piece = board[t];
         if (!piece) continue;
         if (piece === (QUEEN | by) || piece === ((d < 4 ? ROOK : BISHOP) | by)) return true;
         break;
@@ -246,34 +246,37 @@ export function chessMind(rules, clock = () => performance.now()) {
       } else out.push(f | (t << 6));
     };
     // Stryker disable EqualityOperator: past the board there is nobody
-    for (let f = 0; f < 64; f++) {
+    for (let origin = 0; origin < 64; origin++) {
       // Stryker restore EqualityOperator
-      const piece = b[f];
+      const piece = board[origin];
       const kind = piece & 7;
       if (!piece || (piece & 8) !== mine) continue;
       if (kind === PAWN) {
-        const x = f % 8;
-        const t = f + up;
-        if (!b[t] && (!loud || t < 8 || t > 55)) {
-          pawn(f, t);
-          if (f >> 3 === (mine ? 1 : 6) && !b[t + up]) out.push(f | ((t + up) << 6));
+        const x = origin % 8;
+        const t = origin + up;
+        if (!board[t] && (!loud || t < 8 || t > 55)) {
+          pawn(origin, t);
+          if (origin >> 3 === (mine ? 1 : 6) && !board[t + up]) out.push(origin | ((t + up) << 6));
         }
-        if (x > 0 && (b[t - 1] ? (b[t - 1] & 8) !== mine : t - 1 === ep)) pawn(f, t - 1);
-        if (x < 7 && (b[t + 1] ? (b[t + 1] & 8) !== mine : t + 1 === ep)) pawn(f, t + 1);
+        if (x > 0 && (board[t - 1] ? (board[t - 1] & 8) !== mine : t - 1 === ep)) pawn(origin, t - 1);
+        if (x < 7 && (board[t + 1] ? (board[t + 1] & 8) !== mine : t + 1 === ep)) pawn(origin, t + 1);
       } else if (kind === KNIGHT || kind === KING) {
-        for (const t of (kind === KING ? STEPS : LEAPS)[f]) if (b[t] ? (b[t] & 8) !== mine : !loud) out.push(f | (t << 6));
+        for (const t of (kind === KING ? STEPS : LEAPS)[origin])
+          if (board[t] ? (board[t] & 8) !== mine : !loud) out.push(origin | (t << 6));
         if (kind === KING && !loud && castle & (mine ? 3 : 12) && !inCheck()) {
-          if (castle & (mine ? 1 : 4) && !b[f + 1] && !b[f + 2] && !hit(f + 1, mine ^ 8)) out.push(f | ((f + 2) << 6));
-          if (castle & (mine ? 2 : 8) && !b[f - 1] && !b[f - 2] && !b[f - 3] && !hit(f - 1, mine ^ 8)) out.push(f | ((f - 2) << 6));
+          if (castle & (mine ? 1 : 4) && !board[origin + 1] && !board[origin + 2] && !hit(origin + 1, mine ^ 8))
+            out.push(origin | ((origin + 2) << 6));
+          if (castle & (mine ? 2 : 8) && !board[origin - 1] && !board[origin - 2] && !board[origin - 3] && !hit(origin - 1, mine ^ 8))
+            out.push(origin | ((origin - 2) << 6));
         }
       } else
         for (let d = kind === BISHOP ? 4 : 0, end = kind === ROOK ? 4 : 8; d < end; d++)
-          for (const t of RAYS[f][d]) {
-            if (!b[t]) {
-              if (!loud) out.push(f | (t << 6));
+          for (const t of RAYS[origin][d]) {
+            if (!board[t]) {
+              if (!loud) out.push(origin | (t << 6));
               continue;
             }
-            if ((b[t] & 8) !== mine) out.push(f | (t << 6));
+            if ((board[t] & 8) !== mine) out.push(origin | (t << 6));
             break;
           }
     }
@@ -297,8 +300,8 @@ export function chessMind(rules, clock = () => performance.now()) {
   const span = (a, c) => Math.max(Math.abs((a % 8) - (c % 8)), Math.abs((a >> 3) - (c >> 3)));
   // Stryker restore ArrayDeclaration
   function judge() {
-    let e = early;
-    let l = late;
+    let opening = early;
+    let ending = late;
     units[0] = units[1] = 0;
     let pawns = false;
     for (const side of [0, 1]) {
@@ -308,8 +311,8 @@ export function chessMind(rules, clock = () => performance.now()) {
     // first: how far back, seen from its own side, the last pawn on a file stands
     // Stryker disable EqualityOperator: no pawn stands on the last row
     for (let s = 8; s < 56; s++)
-      if ((b[s] & 7) === PAWN) {
-        const side = b[s] >> 3;
+      if ((board[s] & 7) === PAWN) {
+        const side = board[s] >> 3;
         const r = side ? s >> 3 : 7 - (s >> 3);
         const x = (s % 8) + 1;
         pawns = true;
@@ -319,63 +322,63 @@ export function chessMind(rules, clock = () => performance.now()) {
     // Stryker restore EqualityOperator
     const bishops = [0, 0];
     // Stryker disable EqualityOperator: past the board there is nobody
-    for (let s = 0; s < 64; s++) {
+    for (let square = 0; square < 64; square++) {
       // Stryker restore EqualityOperator
-      const piece = b[s];
+      const piece = board[square];
       if (!piece) continue;
       const kind = piece & 7;
       const side = piece >> 3;
       const sign = side ? 1 : -1;
       const own = files[side];
-      const x = (s % 8) + 1;
+      const x = (square % 8) + 1;
       const foe = kings[side ^ 1];
       if (kind === PAWN) {
-        const r = side ? s >> 3 : 7 - (s >> 3);
+        const r = side ? square >> 3 : 7 - (square >> 3);
         const other = first[side ^ 1];
         if (own[x] > 1) {
-          e -= sign * 6;
-          l -= sign * 14;
+          opening -= sign * 6;
+          ending -= sign * 14;
         }
         if (!own[x - 1] && !own[x + 1]) {
-          e -= sign * 10;
-          l -= sign * 12;
+          opening -= sign * 10;
+          ending -= sign * 12;
         }
         if (Math.min(other[x - 1], other[x], other[x + 1]) >= 7 - r) {
-          e += sign * 3 * r;
-          l += sign * (r * r * 3 + 4 * (span(foe, s) - span(kings[side], s)));
+          opening += sign * 3 * r;
+          ending += sign * (r * r * 3 + 4 * (span(foe, square) - span(kings[side], square)));
         }
       } else if (kind === KING) {
         let shield = 0;
         if (x > 6 || x < 4) for (const dx of [-1, 0, 1]) if (own[x + dx] && first[side][x + dx] < 3) shield++;
-        e += sign * 11 * shield;
+        opening += sign * 11 * shield;
       } else {
         let open = 0;
         let press = 0;
         units[side] += WEIGHT[kind];
         if (kind === KNIGHT)
-          for (const t of LEAPS[s]) {
-            if (!b[t] || (b[t] & 8) !== (piece & 8)) open++;
+          for (const t of LEAPS[square]) {
+            if (!board[t] || (board[t] & 8) !== (piece & 8)) open++;
             if (span(t, foe) < 2) press++;
           }
         else
           for (let d = kind === BISHOP ? 4 : 0, end = kind === ROOK ? 4 : 8; d < end; d++)
-            for (const t of RAYS[s][d]) {
+            for (const t of RAYS[square][d]) {
               if (span(t, foe) < 2) press++;
-              if (b[t]) {
-                if ((b[t] & 8) !== (piece & 8)) open++;
+              if (board[t]) {
+                if ((board[t] & 8) !== (piece & 8)) open++;
                 break;
               }
               open++;
             }
-        e += sign * (MOBILE[kind] * open + 7 * press);
-        l += sign * MOBILE[kind] * open;
+        opening += sign * (MOBILE[kind] * open + 7 * press);
+        ending += sign * MOBILE[kind] * open;
         if (kind === BISHOP && ++bishops[side] === 2) {
-          e += sign * 28;
-          l += sign * 42;
+          opening += sign * 28;
+          ending += sign * 42;
         }
         if (kind === ROOK && !own[x]) {
-          e += sign * (files[side ^ 1][x] ? 10 : 24);
-          l += sign * 8;
+          opening += sign * (files[side ^ 1][x] ? 10 : 24);
+          ending += sign * 8;
         }
       }
     }
@@ -385,10 +388,10 @@ export function chessMind(rules, clock = () => performance.now()) {
       if (units[side] > 1 && !units[side ^ 1]) {
         const k = kings[side ^ 1];
         const out = Math.min(k % 8, 7 - (k % 8)) + Math.min(k >> 3, 7 - (k >> 3));
-        l += (side ? 1 : -1) * (90 - 14 * out - 7 * span(kings[0], kings[1]));
+        ending += (side ? 1 : -1) * (90 - 14 * out - 7 * span(kings[0], kings[1]));
       }
     const many = Math.min(bulk, 24);
-    const score = ((e * many + l * (24 - many)) / 24) | 0;
+    const score = ((opening * many + ending * (24 - many)) / 24) | 0;
     return (mine ? score : -score) + 8;
   }
 
@@ -413,8 +416,8 @@ export function chessMind(rules, clock = () => performance.now()) {
   function sorted(moves, best, ply) {
     const score = m => {
       if (m === best) return 1e9;
-      const taken = b[(m >> 6) & 63] & 7;
-      const piece = b[m & 63];
+      const taken = board[(m >> 6) & 63] & 7;
+      const piece = board[m & 63];
       return taken || m >> 12
         ? 1e8 + 100 * PRICE[taken] + 100 * (m >> 12) - PRICE[piece & 7]
         : m === killers[ply * 2]
@@ -435,7 +438,7 @@ export function chessMind(rules, clock = () => performance.now()) {
     let best = stand;
     alpha = Math.max(alpha, stand);
     for (const m of sorted(list(true), 0, ply)) {
-      if (stand + 100 * PRICE[b[(m >> 6) & 63] & 7] + (m >> 12 ? 900 : 0) + 220 < alpha) continue; // it couldn't make up for it
+      if (stand + 100 * PRICE[board[(m >> 6) & 63] & 7] + (m >> 12 ? 900 : 0) + 220 < alpha) continue; // it couldn't make up for it
       make(m);
       if (leftHanging()) {
         takeBack();
@@ -455,7 +458,7 @@ export function chessMind(rules, clock = () => performance.now()) {
     const now = ply0 + undo.length;
     for (let i = now - 4; i >= now - half; i -= 2)
       // Stryker disable ConditionalExpression,LogicalOperator: two sums guard against a chance match no test can bring about
-      if (path1[i] === h1 && path2[i] === h2) return true;
+      if (path1[i] === hashA && path2[i] === hashB) return true;
     // Stryker restore ConditionalExpression,LogicalOperator
     return false;
   };
@@ -468,9 +471,9 @@ export function chessMind(rules, clock = () => performance.now()) {
     // Stryker disable ConditionalExpression,EqualityOperator: the bound only stops a runaway line, which no game gets near
     if (depth <= 0 || ply > 60) return quiet(alpha, beta, ply);
     // Stryker restore ConditionalExpression,EqualityOperator
-    const slot = h1 & (SLOTS - 1);
+    const slot = hashA & (SLOTS - 1);
     // Stryker disable ConditionalExpression,LogicalOperator: two sums guard against a chance match no test can bring about
-    const same = key1[slot] === h1 && key2[slot] === h2;
+    const same = key1[slot] === hashA && key2[slot] === hashB;
     // Stryker restore ConditionalExpression,LogicalOperator
     const known = same && kindOf[slot] > 0;
     const guess = known ? moveAt[slot] : 0;
@@ -480,21 +483,21 @@ export function chessMind(rules, clock = () => performance.now()) {
       const kind = kindOf[slot];
       if (kind === 1 || (kind === 2 ? kept >= beta : kept <= alpha)) return kept;
     }
-    path1[ply0 + undo.length] = h1;
-    path2[ply0 + undo.length] = h2;
+    path1[ply0 + undo.length] = hashA;
+    path2[ply0 + undo.length] = hashB;
     // If even passing is good enough, a real move will be. Not with bare kings and pawns, where having to move can hurt.
     if (!skipped && !checked && depth > 2 && bulk > 3 && judge() >= beta) {
-      const was = [ep, h1, h2, half];
+      const was = [ep, hashA, hashB, half];
       salted();
       ep = -1;
       salted();
-      h1 ^= TURN1;
-      h2 ^= TURN2;
+      hashA ^= TURN1;
+      hashB ^= TURN2;
       mine ^= 8;
       half = 0;
       const score = -look(depth - 3, -beta, 1 - beta, ply + 1, true);
       mine ^= 8;
-      [ep, h1, h2, half] = was;
+      [ep, hashA, hashB, half] = was;
       if (score >= beta && !stop) return beta;
     }
     let best = -HIGH;
@@ -502,8 +505,8 @@ export function chessMind(rules, clock = () => performance.now()) {
     let tried = 0;
     const from = alpha;
     for (const m of sorted(list(false), guess, ply)) {
-      const loud = b[(m >> 6) & 63] || m >> 12;
-      const piece = b[m & 63];
+      const loud = board[(m >> 6) & 63] || m >> 12;
+      const piece = board[m & 63];
       make(m);
       if (leftHanging()) {
         takeBack();
@@ -533,8 +536,8 @@ export function chessMind(rules, clock = () => performance.now()) {
       }
     }
     if (!tried) return checked ? ply - MATE : 0;
-    key1[slot] = h1;
-    key2[slot] = h2;
+    key1[slot] = hashA;
+    key2[slot] = hashB;
     moveAt[slot] = move;
     depthAt[slot] = depth;
     kindOf[slot] = best >= beta ? 2 : best > from ? 1 : 3;
@@ -551,7 +554,7 @@ export function chessMind(rules, clock = () => performance.now()) {
     { depth: 40, ms: 1500, slip: 0 },
   ];
   // past: the positions before p since the game began, for draws by repetition. seed: settles the slips.
-  function think(p, { level = 3, past = [], seed = 1, ms = LEVELS[level].ms } = {}) {
+  function think(position, { level = 3, past = [], seed = 1, ms = LEVELS[level].ms } = {}) {
     const { depth: far, slip } = LEVELS[level];
     const start = clock();
     deadline = start + ms;
@@ -567,19 +570,19 @@ export function chessMind(rules, clock = () => performance.now()) {
     // Stryker restore MethodExpression
     for (const q of kept) {
       load(q);
-      path1[ply0] = h1;
-      path2[ply0++] = h2;
+      path1[ply0] = hashA;
+      path2[ply0++] = hashB;
     }
-    load(p);
-    path1[ply0] = h1;
-    path2[ply0] = h2;
+    load(position);
+    path1[ply0] = hashA;
+    path2[ply0] = hashB;
     const chance = () => {
       seed = (seed + 0x6d2b79f5) | 0;
       let t = Math.imul(seed ^ (seed >>> 15), seed | 1);
       t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
-    let moves = rules.legal(p).map(m => ({ m, extra: (slip * chance()) | 0, score: 0 }));
+    let moves = rules.legal(position).map(m => ({ m, extra: (slip * chance()) | 0, score: 0 }));
     let choice = moves[0];
     let reached = 0;
     if (moves.length < 2) return { move: choice ? choice.m : -1, depth: 0, score: 0, count: 0 };
@@ -668,7 +671,7 @@ export function chessMind(rules, clock = () => performance.now()) {
       deadline = Infinity;
       return look(depth, -HIGH, HIGH, 0);
     },
-    state: () => [...b, ...kings, mine, castle, ep, half, h1, h2, early, late, bulk],
+    state: () => [...board, ...kings, mine, castle, ep, half, hashA, hashB, early, late, bulk],
     load,
     make,
     takeBack,

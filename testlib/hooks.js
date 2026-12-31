@@ -6,7 +6,7 @@ window.T = {
     }
   },
   get g() {
-    return g;
+    return game;
   },
   get state() {
     return state;
@@ -43,11 +43,11 @@ window.T = {
     hush();
     scenes = [];
     finished = false;
-    const n = match.begin(g);
+    const n = match.begin(game);
     n.p = rules.position(fen);
     n.moves = rules.legal(n.p);
     n.keys = [rules.key(n.p)];
-    g = n;
+    game = n;
     layout();
     nextTurn();
     if (state !== 'playing') show('playing');
@@ -77,7 +77,7 @@ window.T = {
     scenes = [];
     endFight();
     const s = rules.position(side ? '4k3/8/8/8/8/8/8/4K3 b - - 0 1' : '4k3/8/8/8/8/8/8/4K3 w - - 0 1');
-    g = { ...match.begin({ two: 1 }), p: s, moves: [] };
+    game = { ...match.begin({ two: 1 }), p: s, moves: [] };
     layout();
     const a = enter(attacker, side, side ? 35 : 28);
     const v = enter(victim, 1 - side, side ? 28 : 35);

@@ -2,12 +2,12 @@
 // stand in the middle of squares, and there is just room to squeeze between two of them.
 // taken: 64 truthy or falsy values, a1 first. Answers with points { x, y } in squares, first and last included.
 export function wayRound(taken, from, to) {
-  const N = 17;
-  const at = (x, y) => y * N + x;
+  const SIZE = 17;
+  const at = (x, y) => y * SIZE + x;
   const node = s => at((s % 8) * 2 + 1, (s >> 3) * 2 + 1);
   const start = node(from);
   const goal = node(to);
-  const cost = new Float64Array(N * N).fill(1);
+  const cost = new Float64Array(SIZE * SIZE).fill(1);
   taken.forEach((who, s) => {
     if (!who || s === from || s === to) return;
     const x = (s % 8) * 2 + 1;
@@ -17,28 +17,28 @@ export function wayRound(taken, from, to) {
       for (let dy = -1; dy <= 1; dy++) cost[at(x + dx, y + dy)] += dx || dy ? (dx && dy ? 0.25 : 0.8) : Infinity; // corners have more room than sides
   });
   // Stryker restore ArithmeticOperator
-  const far = new Float64Array(N * N).fill(Infinity);
-  const back = new Int16Array(N * N).fill(-1);
-  const done = new Uint8Array(N * N);
+  const far = new Float64Array(SIZE * SIZE).fill(Infinity);
+  const back = new Int16Array(SIZE * SIZE).fill(-1);
+  const done = new Uint8Array(SIZE * SIZE);
   far[start] = 0;
   while (!done[goal]) {
     // Stryker disable EqualityOperator: the grid ends at N * N, and its first corner is on no way
     let here = -1;
-    for (let i = 0; i < N * N; i++) if (!done[i] && (here < 0 || far[i] < far[here])) here = i;
+    for (let i = 0; i < SIZE * SIZE; i++) if (!done[i] && (here < 0 || far[i] < far[here])) here = i;
     // Stryker restore EqualityOperator
     done[here] = 1;
-    const x = here % N;
-    const y = Math.floor(here / N);
+    const x = here % SIZE;
+    const y = Math.floor(here / SIZE);
     for (let dx = -1; dx <= 1; dx++)
       for (let dy = -1; dy <= 1; dy++) {
         // No step off the side, and no slanting one past a corner of someone.
         // Stryker disable ArithmeticOperator: the eight neighbours are the same mirrored
         const nx = x + dx;
         const ny = y + dy;
-        if (nx < 0 || nx >= N || cost[at(nx, y)] === Infinity || cost[at(x, ny)] === Infinity) continue;
+        if (nx < 0 || nx >= SIZE || cost[at(nx, y)] === Infinity || cost[at(x, ny)] === Infinity) continue;
         // Stryker restore ArithmeticOperator
         const next = at(nx, ny);
-        const length = far[here] + (Math.hypot(dx, dy) * (cost[here] + cost[next])) / 2 + (nx % (N - 1) && ny % (N - 1) ? 0 : 0.6); // not along the very edge if there is another way
+        const length = far[here] + (Math.hypot(dx, dy) * (cost[here] + cost[next])) / 2 + (nx % (SIZE - 1) && ny % (SIZE - 1) ? 0 : 0.6); // not along the very edge if there is another way
         if (length < far[next]) {
           far[next] = length;
           back[next] = here;
@@ -47,7 +47,7 @@ export function wayRound(taken, from, to) {
   }
   // Stryker disable EqualityOperator: the first place of all is a corner, where nobody stands to start
   const way = [];
-  for (let i = goal; i >= 0; i = back[i]) way.unshift({ x: ((i % N) - 1) / 2, y: (Math.floor(i / N) - 1) / 2 });
+  for (let i = goal; i >= 0; i = back[i]) way.unshift({ x: ((i % SIZE) - 1) / 2, y: (Math.floor(i / SIZE) - 1) / 2 });
   // Stryker restore EqualityOperator
   // Points in the middle of a straight stretch say nothing new.
   // Stryker disable EqualityOperator: no turn is exactly this slight

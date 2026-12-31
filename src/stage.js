@@ -43,7 +43,7 @@ function buildStage() {
   top.rotation.x = -Math.PI / 2;
   top.castShadow = false;
   const letter = (text, x, z) => {
-    const m = put(
+    const sign = put(
       board,
       new THREE.PlaneGeometry(0.42, 0.42),
       new THREE.MeshBasicMaterial({
@@ -61,9 +61,9 @@ function buildStage() {
       z,
       false,
     );
-    m.position.y = -0.02;
-    m.rotation.x = -Math.PI / 2;
-    labels.push(m);
+    sign.position.y = -0.02;
+    sign.rotation.x = -Math.PI / 2;
+    labels.push(sign);
   };
   for (let i = 0; i < 8; i++)
     for (const s of [-1, 1]) {
@@ -79,8 +79,8 @@ function buildStage() {
   const square = new THREE.PlaneGeometry(0.98, 0.98);
   // A dot where a piece may go, four corners round one it may take: shape says it, not only colour.
   {
-    const o = 0.49;
-    const i = 0.42;
+    const outer = 0.49;
+    const inner = 0.42;
     const l = 0.2;
     for (const [sx, sy] of [
       [1, 1],
@@ -89,12 +89,12 @@ function buildStage() {
       [-1, 1],
     ]) {
       const p = [
-        [o, o],
-        [o, o - l],
-        [i, o - l],
-        [i, i],
-        [o - l, i],
-        [o - l, o],
+        [outer, outer],
+        [outer, outer - l],
+        [inner, outer - l],
+        [inner, inner],
+        [outer - l, inner],
+        [outer - l, outer],
       ].map(([a, b]) => new THREE.Vector2(a * sx, b * sy));
       marksShapes.push(new THREE.Shape(p));
     }
@@ -114,7 +114,7 @@ function buildStage() {
   // What each person stands on, except in a fight: pale and round for the Loaf, dark and square for the Ledger.
   signs = {
     stands: [0, 1].map(side => {
-      const m = new THREE.InstancedMesh(
+      const disc = new THREE.InstancedMesh(
         side ? new THREE.BoxGeometry(0.78, 0.035, 0.78) : new THREE.CylinderGeometry(0.42, 0.44, 0.035, 32),
         matte(side ? mix(SOOT, '#000000', 0.25) : SUGAR, 0.5),
         20,
@@ -124,12 +124,12 @@ function buildStage() {
         matte(side ? PAPER : CRUST, 0.5),
         20,
       );
-      for (const o of [m, rim]) {
+      for (const o of [disc, rim]) {
         o.frustumCulled = false;
         o.receiveShadow = true;
         board.add(o);
       }
-      return [m, rim];
+      return [disc, rim];
     }),
     art: [0, 1].map(side =>
       [0, 1, 2, 3, 4, 5, 6].map(
@@ -251,28 +251,28 @@ const leave = a => {
 
 // The taken sit along the sides of the board, on the side of whoever took them.
 function bench(kind, side) {
-  const n = benched.filter(b => b.side === side).length;
+  const count = benched.filter(b => b.side === side).length;
   const p = person(kind, side);
   const right = side ? 1 : -1;
   const small = 0.72;
-  const a = {
+  const actor = {
     ...p,
     at: {
       ...REST,
       ...PLACE,
       ...POSES.sit,
       tool: 0,
-      x: right * (5.15 + (n > 7 ? 0.85 : 0)),
-      z: right * (3.6 - (n % 8) * 0.98),
+      x: right * (5.15 + (count > 7 ? 0.85 : 0)),
+      z: right * (3.6 - (count % 8) * 0.98),
       y: -0.5 - small * p.j.hips.position.y * 0.55,
       yaw: right * -90,
       size: small,
     },
   };
-  a.quirk = n * 3.3;
-  board.add(a.root);
-  pose(a, a.at);
-  benched.push(a);
+  actor.quirk = count * 3.3;
+  board.add(actor.root);
+  pose(actor, actor.at);
+  benched.push(actor);
 }
 
 function layout() {
@@ -282,15 +282,15 @@ function layout() {
   endFight();
   view.k = 0;
   board.rotation.y = flipped() ? Math.PI : 0;
-  g.p.b.forEach((v, s) => {
+  game.p.b.forEach((v, s) => {
     if (v) enter(v & 7, v >> 3 ? 0 : 1, s);
   });
-  for (const side of [0, 1]) for (const kind of g.gone[side]) bench(kind, side);
+  for (const side of [0, 1]) for (const kind of game.gone[side]) bench(kind, side);
 }
 
 // ---- Walking
 const STRIDE = 2.7;
-function walk(a, way, { gait = 0.9, before } = {}) {
+function walk(actor, way, { gait = 0.9, before } = {}) {
   const length = lengthOf(way);
   const time = length ? Math.min(2.4, 0.15 + length / STRIDE) : 0;
   let from;
@@ -299,25 +299,25 @@ function walk(a, way, { gait = 0.9, before } = {}) {
     step(
       time,
       k => {
-        from ??= { ...a.at };
+        from ??= { ...actor.at };
         const e = k < 0.1 ? k * k * 5 : k > 0.9 ? 1 - (1 - k) ** 2 * 5 : 0.05 + (k - 0.1) * 1.125;
         const p = along(way, length * e);
         const yaw = 180 - p.toward / RAD;
         const share = Math.min(1, (k * time) / 0.16);
         const at = { ...REST, ...PLACE, x: p.x - 3.5, z: 3.5 - p.y };
-        at.yaw = a.at.yaw + (((((yaw - a.at.yaw) % 360) + 540) % 360) - 180) * Math.min(1, 0.09 + (k > 0.98 ? 1 : 0));
-        if (a.kind === 2) {
+        at.yaw = actor.at.yaw + (((((yaw - actor.at.yaw) % 360) + 540) % 360) - 180) * Math.min(1, 0.09 + (k > 0.98 ? 1 : 0));
+        if (actor.kind === 2) {
           at.lean = 7;
           at.mane = 8 * Math.sin(stageTime * 13);
           at.y = 0.1 * Math.abs(Math.sin(stageTime * 9));
         }
         stride(at, gait * Math.min(1, Math.sin(Math.min(1, k) * Math.PI) * 4), stageTime);
-        a.at = at;
+        actor.at = at;
         if (share < 1) for (const key of ['ra', 'la', 'tp']) at[key] = from[key] + (at[key] - from[key]) * share;
         const beat = Math.floor((stageTime * 13) / Math.PI);
         if (beat !== stepped && !rushing) {
           stepped = beat;
-          tread(a);
+          tread(actor);
         }
       },
       before,
@@ -349,8 +349,8 @@ function endFight() {
 }
 
 // dir: the way the attacker goes, in squares, as { x, y } of length 1. at: the square of the fight.
-function fighting(a, v, at, dir, how, done) {
-  const scene_ = sceneFor(a.kind, v.kind);
+function fighting(actor, victim, at, dir, how, done) {
+  const scene_ = sceneFor(actor.kind, victim.kind);
   const short = how === 'short';
   const start = startOf(scene_, short);
   const length = lengthFor(scene_, short);
@@ -366,13 +366,13 @@ function fighting(a, v, at, dir, how, done) {
     length,
     k => {
       if (!from) {
-        from = [{ ...a.at }, { ...v.at }];
+        from = [{ ...actor.at }, { ...victim.at }];
         fight = {
-          a,
-          v,
+          a: actor,
+          v: victim,
           scene: scene_,
           props: scene_.things.map(({ what }) => {
-            const m = thing(what[a.side] ?? what[0], a.side, v.side);
+            const m = thing(what[actor.side] ?? what[0], actor.side, victim.side);
             board.add(m);
             return m;
           }),
@@ -387,29 +387,29 @@ function fighting(a, v, at, dir, how, done) {
         if (!calm() && !short) lookAt(cx - sin * 0.45, cz - cos * 0.45, heading);
       }
       const t = start + k * (scene_.end - start);
-      const now = sceneAt(scene_, t, a.side, calm());
+      const now = sceneAt(scene_, t, actor.side, calm());
       const blend = Math.min(1, (k * length) / 0.28);
       const out = Math.min(1, ((1 - k) * length) / 0.2);
-      const home = settled({ ...a, sq: at });
-      a.at = placed(now.a);
-      v.at = placed(now.v);
+      const home = settled({ ...actor, sq: at });
+      actor.at = placed(now.a);
+      victim.at = placed(now.v);
       if (blend < 1) {
-        a.at = mixed(from[0], a.at, blend);
-        v.at = mixed(from[1], v.at, blend);
+        actor.at = mixed(from[0], actor.at, blend);
+        victim.at = mixed(from[1], victim.at, blend);
       }
-      if (out < 1) a.at = mixed(home, a.at, out);
+      if (out < 1) actor.at = mixed(home, actor.at, out);
       now.things.forEach((o, i) => poseThing(fight.props[i], placed(o)));
       if (!rushing)
         for (const [, sound_, { dust: d, shake: s } = {}] of cuesIn(scene_, last < 0 ? start - 0.001 : last, t)) {
           cue(sound_);
-          if (d) puff(cx + d[0] * sin, d[1], cz + d[0] * cos, d[2], v.side);
+          if (d) puff(cx + d[0] * sin, d[1], cz + d[0] * cos, d[2], victim.side);
           if (s && !calm()) shake = Math.max(shake, s);
         }
       last = t;
     },
     () => {
-      leave(v);
-      bench(v.kind, v.side);
+      leave(victim);
+      bench(victim.kind, victim.side);
       endFight();
       view.to = null;
       done?.();
@@ -645,22 +645,22 @@ function highFive(a, b) {
   );
 }
 
-function promoting(a, kind, sq) {
+function promoting(actor, kind, square) {
   let after;
   step(
     0.7,
     k => {
-      a.at = settled(a);
-      Object.assign(a.at, { yaw: a.at.yaw + 900 * k * k, tall: 1 + 0.3 * k, wide: 1 - 0.5 * k, y: 0.2 * k }, { ra: 170, la: 170 });
+      actor.at = settled(actor);
+      Object.assign(actor.at, { yaw: actor.at.yaw + 900 * k * k, tall: 1 + 0.3 * k, wide: 1 - 0.5 * k, y: 0.2 * k }, { ra: 170, la: 170 });
     },
     () => {
       if (!rushing) {
-        puff(a.at.x, 0.6, a.at.z, 50, a.side);
+        puff(actor.at.x, 0.6, actor.at.z, 50, actor.side);
         cue('zap');
         cue('ding');
       }
-      leave(a);
-      after = enter(kind, a.side, sq);
+      leave(actor);
+      after = enter(kind, actor.side, square);
     },
   );
   step(0.6, k => {
@@ -685,23 +685,23 @@ function finale(winner) {
     2.8,
     k => {
       const t = k * 2.8;
-      for (const a of actors.values()) {
-        if (!start.has(a)) start.set(a, { ...a.at });
-        const home = settled(a);
+      for (const actor of actors.values()) {
+        if (!start.has(actor)) start.set(actor, { ...actor.at });
+        const home = settled(actor);
         const to = { ...home };
         const into = Math.min(1, t * 2.2);
         let p;
         if (winner === null) {
-          p = a.kind === 6 ? 'sit' : 'doze';
-          if (a.kind === 6) to.y = -0.24;
-        } else if (a === king) {
+          p = actor.kind === 6 ? 'sit' : 'doze';
+          if (actor.kind === 6) to.y = -0.24;
+        } else if (actor === king) {
           p = 'kneel';
           to.y = -0.22;
-        } else if (a.side === winner) {
+        } else if (actor.side === winner) {
           p = 'cheer';
-          if (!calm()) to.y = 0.3 * Math.abs(Math.sin(t * 5 + a.quirk)) * Math.min(1, t) * Math.min(1, (2.8 - t) * 3);
+          if (!calm()) to.y = 0.3 * Math.abs(Math.sin(t * 5 + actor.quirk)) * Math.min(1, t) * Math.min(1, (2.8 - t) * 3);
         } else p = 'doze';
-        a.at = mixed(start.get(a), { ...to, ...POSES[p] }, into);
+        actor.at = mixed(start.get(actor), { ...to, ...POSES[p] }, into);
       }
     },
     () => {
@@ -715,19 +715,19 @@ function drawStage(dt) {
   stageTime += dt;
   const busy = scenes.length > 0;
   let n = [0, 0];
-  for (const a of actors.values()) {
-    let at = a.at;
-    if (!busy) at = a.at = settled(a);
+  for (const actor of actors.values()) {
+    let at = actor.at;
+    if (!busy) at = actor.at = settled(actor);
     at = { ...at };
-    const inFight = fight && (a === fight.a || a === fight.v);
-    if (!inFight && at.gait === 0 && !finished) idling(a, at);
+    const inFight = fight && (actor === fight.a || actor === fight.v);
+    if (!inFight && at.gait === 0 && !finished) idling(actor, at);
     if (!inFight) {
-      a.sx = damp(a.sx ?? 0, a.aside[0], 9, dt);
-      a.sz = damp(a.sz ?? 0, a.aside[1], 9, dt);
-      a.low = damp(a.low ?? 0, a.duck, 9, dt);
-      at.x += a.sx;
-      at.z += a.sz;
-      at.tall *= 1 - 0.62 * a.low;
+      actor.sx = damp(actor.sx ?? 0, actor.aside[0], 9, dt);
+      actor.sz = damp(actor.sz ?? 0, actor.aside[1], 9, dt);
+      actor.low = damp(actor.low ?? 0, actor.duck, 9, dt);
+      at.x += actor.sx;
+      at.z += actor.sz;
+      at.tall *= 1 - 0.62 * actor.low;
       if (fight) {
         const dx = fight.a.at.x - at.x;
         const dz = fight.a.at.z - at.z;
@@ -735,16 +735,16 @@ function drawStage(dt) {
         at.hy = clamp(want, -70, 70);
       }
     }
-    if (a.sq === sel && !busy) {
+    if (actor.sq === sel && !busy) {
       at.y += calm() ? 0.12 : 0.1 + 0.05 * Math.sin(stageTime * 5);
       at.tp -= 6;
     }
-    pose(a, at);
-    a.sign.visible = opt.signs === 1 && at.show > 0;
-    a.sign.position.y = a.tall + 0.35;
+    pose(actor, at);
+    actor.sign.visible = opt.signs === 1 && at.show > 0;
+    actor.sign.position.y = actor.tall + 0.35;
     if (at.show && at.y > -0.3 && !inFight) {
-      const m = n[a.side]++;
-      for (const [i, o] of signs.stands[a.side].entries()) o.setMatrixAt(m, _ms.makeTranslation(at.x, i ? 0.012 : 0.02, at.z));
+      const m = n[actor.side]++;
+      for (const [i, o] of signs.stands[actor.side].entries()) o.setMatrixAt(m, _ms.makeTranslation(at.x, i ? 0.012 : 0.02, at.z));
     }
   }
   for (const [side, pair] of signs.stands.entries())

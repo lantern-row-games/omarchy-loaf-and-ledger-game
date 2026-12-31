@@ -82,9 +82,9 @@ const TREE = {
 
 const HEIGHT = [0, 1.12, 1.35, 1.45, 1.3, 1.6, 1.72];
 function planOf(kind, side) {
-  const L = {};
+  const lumps = {};
   const put = {};
-  const on = name => (L[name] ??= new Lump());
+  const lumpOf = name => (lumps[name] ??= new Lump());
   const set = (name, x, y, z = 0) => {
     put[name] = [x, y, z];
   };
@@ -103,17 +103,17 @@ function planOf(kind, side) {
     ]) {
       set(up, s * x, y);
       set(low, 0, -half);
-      on(up).add(bar(half, thick), color, 0, -half / 2, 0);
-      on(low).add(bar(half, thick * 0.92), color, 0, -half / 2, 0);
+      lumpOf(up).add(bar(half, thick), color, 0, -half / 2, 0);
+      lumpOf(low).add(bar(half, thick * 0.92), color, 0, -half / 2, 0);
       if (foot)
-        on(low).add(
+        lumpOf(low).add(
           loaf ? ball(thick * 1.35, 1, 0.75, 1.55) : slab(thick * 2.1, thick * 1.3, thick * 3.6),
           tip,
           0,
           -half + thick * 0.55,
           thick * 0.8,
         );
-      else on(low).add(ball(thick * 1.12), tip, 0, -half - thick * 0.25, 0);
+      else lumpOf(low).add(ball(thick * 1.12), tip, 0, -half - thick * 0.25, 0);
     }
   };
   const legs = (x, y, long, thick, color, tip) => limb('leg', 'shin', '', x, y, long, thick, color, tip, true);
@@ -122,7 +122,7 @@ function planOf(kind, side) {
     set('tool', 0, -long / 2 - thick * 0.3, thick * 0.6);
   };
   const face = (r, { brow = loaf ? HAIR : dark, nose = 1, x = 0.4, y = 0.12, z = 0.86, size = 0.2, stern = loaf ? -8 : 16 } = {}) => {
-    const h = on('head');
+    const h = lumpOf('head');
     const c = r;
     for (const s of [-1, 1]) {
       h.add(ball(r * size * 1.25, 1, 1.15, 0.6), WHITE, s * x * r, c + y * r, z * r);
@@ -142,18 +142,19 @@ function planOf(kind, side) {
       );
   };
   const skull = (r, tall = 1) =>
-    on('head').add(loaf ? ball(r, 1, tall, 1) : slab(r * 1.6, r * 1.95 * tall, r * 1.66), skin, 0, r * tall, 0);
-  const t = on('torso');
-  const hips = on('hips');
-  const head = on('head');
-  const tool = on('tool');
+    lumpOf('head').add(loaf ? ball(r, 1, tall, 1) : slab(r * 1.6, r * 1.95 * tall, r * 1.66), skin, 0, r * tall, 0);
+  const torso = lumpOf('torso');
+  const hips = lumpOf('hips');
+  const head = lumpOf('head');
+  const tool = lumpOf('tool');
   if (kind === 1) {
     set('hips', 0, 0.3);
     set('torso', 0, 0);
     set('head', 0, 0.35);
     legs(0.085, 0, 0.3, 0.052, dark, loaf ? BLACK : SOOT);
     if (loaf) {
-      t.add(ball(0.19, 1, 1.12, 0.92), cloth, 0, 0.16, 0)
+      torso
+        .add(ball(0.19, 1, 1.12, 0.92), cloth, 0, 0.16, 0)
         .add(ball(0.18, 0.84, 1, 0.5), CRUST, 0, 0.12, 0.1)
         .add(slab(0.05, 0.05, 0.03), JAM, 0, 0.3, 0.16);
       skull(0.145, 0.95);
@@ -168,7 +169,8 @@ function planOf(kind, side) {
       head.add(ball(0.11), SUGAR, 0, 0.47, 0.02);
       tool.add(tube(0.045, 0.045, 0.3), CRUST, 0, 0.2, 0).add(tube(0.018, 0.018, 0.46, 8), CRUST, 0, 0.2, 0);
     } else {
-      t.add(tube(0.15, 0.21, 0.36, 4), cloth, 0, 0.17, 0, 0, 45, 0)
+      torso
+        .add(tube(0.15, 0.21, 0.36, 4), cloth, 0, 0.17, 0, 0, 45, 0)
         .add(slab(0.09, 0.2, 0.02), PAPER, 0, 0.23, 0.128, -8, 0, 0)
         .add(spike(0.035, 0.16), WAX, 0, 0.22, 0.145, 172, 0, 0);
       skull(0.14);
@@ -190,16 +192,17 @@ function planOf(kind, side) {
     legs(0.1, 0.02, 0.38, 0.055, loaf ? CRUST : SOOT, BLACK);
     const hair = loaf ? CREAM : PAPER;
     const coat = loaf ? CRUST : SLATE;
-    const m = on('mane');
+    const mane = lumpOf('mane');
     if (loaf) {
       hips.add(ball(0.26, 0.88, 0.72, 1.18), coat, 0, 0.04, 0).add(hoopOf(0.17, 0.045), CREAM, 0, 0.17, -0.05, 90);
       for (let i = 0; i < 4; i++) hips.add(ball(0.065 - i * 0.008), hair, 0, 0.1 - i * 0.085, -0.31 - i * 0.03);
-      m.add(ball(0.135, 0.82, 1.7, 0.95), coat, 0, 0.17, 0.03, 18)
+      mane
+        .add(ball(0.135, 0.82, 1.7, 0.95), coat, 0, 0.17, 0.03, 18)
         .add(ball(0.125, 0.85, 0.85, 1.55), coat, 0, 0.36, 0.17, 24)
         .add(ball(0.078, 1.1, 0.9, 0.8), CREAM, 0, 0.29, 0.32);
-      for (const s of [-1, 1]) m.add(ball(0.045, 0.8, 1.7, 0.7), coat, s * 0.07, 0.5, 0.07).add(ball(0.03), BLACK, s * 0.1, 0.4, 0.19);
-      for (let i = 0; i < 5; i++) m.add(ball(0.062), hair, 0, 0.48 - i * 0.1, -0.02 - i * 0.022);
-      t.add(ball(0.165, 1, 1.15, 0.9), SUGAR, 0, 0.13, 0).add(slab(0.06, 0.3, 0.02), JAM, 0.03, 0.15, 0.14, 0, 0, 34);
+      for (const s of [-1, 1]) mane.add(ball(0.045, 0.8, 1.7, 0.7), coat, s * 0.07, 0.5, 0.07).add(ball(0.03), BLACK, s * 0.1, 0.4, 0.19);
+      for (let i = 0; i < 5; i++) mane.add(ball(0.062), hair, 0, 0.48 - i * 0.1, -0.02 - i * 0.022);
+      torso.add(ball(0.165, 1, 1.15, 0.9), SUGAR, 0, 0.13, 0).add(slab(0.06, 0.3, 0.02), JAM, 0.03, 0.15, 0.14, 0, 0, 34);
       skull(0.13, 0.95);
       face(0.13);
       head
@@ -213,12 +216,13 @@ function planOf(kind, side) {
         .add(tube(0.2, 0.3, 0.3, 4).scale(0.95, 1, 1.35), coat, 0, 0.02, 0, 0, 45)
         .add(slab(0.3, 0.03, 0.5), PAPER, 0, 0.16, -0.03)
         .add(spike(0.09, 0.42), hair, 0, 0.02, -0.4, 200);
-      m.add(tube(0.075, 0.15, 0.42, 4), coat, 0, 0.17, 0.03, 18, 45)
+      mane
+        .add(tube(0.075, 0.15, 0.42, 4), coat, 0, 0.17, 0.03, 18, 45)
         .add(tube(0.055, 0.14, 0.42, 4), coat, 0, 0.36, 0.2, 112, 45)
         .add(slab(0.03, 0.44, 0.07), hair, 0, 0.27, -0.075, 18);
       for (const s of [-1, 1])
-        m.add(spike(0.05, 0.19), hair, s * 0.065, 0.53, 0.05, -8).add(slab(0.02, 0.035, 0.05), PAPER, s * 0.09, 0.42, 0.17);
-      t.add(tube(0.13, 0.17, 0.32, 4), SOOT, 0, 0.13, 0, 0, 45).add(slab(0.2, 0.05, 0.02), WAX, 0, 0.18, 0.12, 0, 0, 30);
+        mane.add(spike(0.05, 0.19), hair, s * 0.065, 0.53, 0.05, -8).add(slab(0.02, 0.035, 0.05), PAPER, s * 0.09, 0.42, 0.17);
+      torso.add(tube(0.13, 0.17, 0.32, 4), SOOT, 0, 0.13, 0, 0, 45).add(slab(0.2, 0.05, 0.02), WAX, 0, 0.18, 0.12, 0, 0, 30);
       skull(0.12);
       face(0.12);
       head
@@ -252,7 +256,7 @@ function planOf(kind, side) {
         )
         .add(hoopOf(0.285, 0.028), JAM, 0, -0.08, 0, 90)
         .add(slab(0.12, 0.46, 0.02), JAM, 0, 0.1, 0.235, -14);
-      t.add(ball(0.17, 1, 0.95, 0.85), SUGAR, 0, 0.1, 0).add(hoopOf(0.12, 0.045), JAM, 0, 0.21, 0, 90);
+      torso.add(ball(0.17, 1, 0.95, 0.85), SUGAR, 0, 0.1, 0).add(hoopOf(0.12, 0.045), JAM, 0, 0.21, 0, 90);
       skull(0.135);
       face(0.135);
       for (const s of [-1, 1]) head.add(ball(0.17, 1, 1.5, 0.42), CREAM, 0, 0.45, s * 0.055, s * 13);
@@ -286,7 +290,7 @@ function planOf(kind, side) {
         .add(tube(0.15, 0.33, 0.5, 4), SOOT, 0, 0.12, 0, 0, 45)
         .add(slab(0.11, 0.48, 0.02), PAPER, 0, 0.12, 0.185, -14)
         .add(slab(0.05, 0.03, 0.03), WAX, 0, 0.0, 0.215);
-      t.add(tube(0.13, 0.16, 0.26, 4), SOOT, 0, 0.1, 0, 0, 45).add(slab(0.27, 0.05, 0.24), PAPER, 0, 0.215, 0);
+      torso.add(tube(0.13, 0.16, 0.26, 4), SOOT, 0, 0.1, 0, 0, 45).add(slab(0.27, 0.05, 0.24), PAPER, 0, 0.215, 0);
       skull(0.125, 1.08);
       face(0.125);
       for (const s of [-1, 1])
@@ -308,7 +312,7 @@ function planOf(kind, side) {
     const brick = mix(CRUST, JAM, 0.35);
     const pale = mix(CRUST, CREAM, 0.72);
     if (loaf) {
-      t.add(
+      torso.add(
         turned(
           [
             [0, 0],
@@ -328,7 +332,7 @@ function planOf(kind, side) {
       for (let row = 0; row < 5; row++)
         for (let i = 0; i < 9; i++)
           if ((row > 2 || Math.abs(((i * 40 + row * 20 + 180) % 360) - 180) > 45) && (i + row) % 2 === 0)
-            t.add(
+            torso.add(
               slab(0.13, 0.08, 0.03),
               brick,
               Math.sin((i * 40 + row * 20) * RAD) * (0.352 - row * 0.01),
@@ -337,11 +341,12 @@ function planOf(kind, side) {
               0,
               i * 40 + row * 20,
             );
-      t.add(slab(0.3, 0.22, 0.04), BLACK, 0, 0.18, 0.315)
+      torso
+        .add(slab(0.3, 0.22, 0.04), BLACK, 0, 0.18, 0.315)
         .add(tube(0.15, 0.15, 0.04, 18), BLACK, 0, 0.29, 0.315, 90)
         .add(ball(0.09, 1.2, 0.8, 0.4), EMBER, 0, 0.17, 0.33);
       set('door', 0.16, 0.18, 0.35);
-      on('door')
+      lumpOf('door')
         .add(slab(0.32, 0.22, 0.035), CRUST, -0.16, 0, 0)
         .add(tube(0.16, 0.16, 0.035, 18), CRUST, -0.16, 0.11, 0, 90)
         .add(ball(0.03), GILT, -0.27, 0.02, 0.03)
@@ -359,24 +364,27 @@ function planOf(kind, side) {
           i * 60 + 30,
         );
       for (const s of [-1, 1])
-        t.add(ball(0.062, 1, 1.15, 0.6), WHITE, s * 0.1, 0.61, 0.295)
+        torso
+          .add(ball(0.062, 1, 1.15, 0.6), WHITE, s * 0.1, 0.61, 0.295)
           .add(ball(0.034, 1, 1, 0.7), BLACK, s * 0.09, 0.605, 0.332)
           .add(slab(0.13, 0.035, 0.04), brick, s * 0.1, 0.7, 0.305, 0, 0, s * 12);
-      t.add(ball(0.05, 1.2, 0.9, 1), JAM, 0, 0.53, 0.33);
+      torso.add(ball(0.05, 1.2, 0.9, 1), JAM, 0, 0.53, 0.33);
       tool.add(tube(0.02, 0.02, 0.6, 8), CRUST, 0, 0.18, 0).add(ball(0.13, 1, 1.3, 0.14), CREAM, 0, 0.58, 0);
     } else {
-      t.add(slab(0.62, 0.78, 0.5), SLATE, 0, 0.38, 0)
+      torso
+        .add(slab(0.62, 0.78, 0.5), SLATE, 0, 0.38, 0)
         .add(slab(0.64, 0.03, 0.52), STEEL, 0, 0.02, 0)
         .add(slab(0.64, 0.03, 0.52), STEEL, 0, 0.75, 0)
         .add(slab(0.54, 0.24, 0.02), SOOT, 0, 0.16, 0.25)
         .add(slab(0.54, 0.2, 0.03), STEEL, 0, 0.41, 0.255)
         .add(slab(0.2, 0.03, 0.05), PAPER, 0, 0.41, 0.28);
       for (const s of [-1, 1])
-        t.add(ball(0.055, 1, 1.05, 0.5), WHITE, s * 0.12, 0.62, 0.255)
+        torso
+          .add(ball(0.055, 1, 1.05, 0.5), WHITE, s * 0.12, 0.62, 0.255)
           .add(slab(0.05, 0.05, 0.03), BLACK, s * 0.11, 0.615, 0.285)
           .add(slab(0.15, 0.035, 0.05), PAPER, s * 0.12, 0.69, 0.26, 0, 0, s * 20);
       set('door', 0, 0.16, 0.26);
-      on('door')
+      lumpOf('door')
         .add(slab(0.54, 0.24, 0.03), STEEL, 0, 0, 0)
         .add(slab(0.2, 0.03, 0.05), PAPER, 0, 0.02, 0.03)
         .add(slab(0.5, 0.2, 0.3), SOOT, 0, -0.01, -0.16)
@@ -418,7 +426,8 @@ function planOf(kind, side) {
             Math.cos(i * 0.7) * r * 0.97,
           );
       }
-      t.add(ball(0.135, 1, 1.2, 0.85), JAM, 0, 0.09, 0)
+      torso
+        .add(ball(0.135, 1, 1.2, 0.85), JAM, 0, 0.09, 0)
         .add(ball(0.1, 1.45, 0.5, 0.8), SUGAR, 0, 0.2, 0.02)
         .add(tube(0.04, 0.05, 0.1), skin, 0, 0.27, 0);
       skull(0.13, 1.02);
@@ -446,10 +455,11 @@ function planOf(kind, side) {
           0,
           i * 45 + 22.5,
         );
-      t.add(tube(0.14, 0.09, 0.26, 6), WAX, 0, 0.1, 0)
+      torso
+        .add(tube(0.14, 0.09, 0.26, 6), WAX, 0, 0.1, 0)
         .add(slab(0.4, 0.05, 0.13), PAPER, 0, 0.21, 0)
         .add(tube(0.035, 0.04, 0.12, 6), skin, 0, 0.27, 0);
-      for (const s of [-1, 0, 1]) t.add(tube(0.001, 0.11, 0.3, 4).scale(1, 1, 0.12), PAPER, s * 0.12, 0.33, -0.12, -12, 0, s * -24);
+      for (const s of [-1, 0, 1]) torso.add(tube(0.001, 0.11, 0.3, 4).scale(1, 1, 0.12), PAPER, s * 0.12, 0.33, -0.12, -12, 0, s * -24);
       skull(0.115, 1.12);
       face(0.115, { nose: 0.8 });
       head
@@ -484,12 +494,14 @@ function planOf(kind, side) {
     legs(loaf ? 0.13 : 0.1, 0, 0.36, 0.068, loaf ? CREAM : SOOT, loaf ? JAM : BLACK);
     const cape = loaf ? JAM : WAX;
     if (loaf) {
-      t.add(ball(0.29, 1, 1.02, 0.95), SUGAR, 0, 0.17, 0.02)
+      torso
+        .add(ball(0.29, 1, 1.02, 0.95), SUGAR, 0, 0.17, 0.02)
         .add(hoopOf(0.285, 0.035), CRUST, 0, 0.08, 0.02, 90)
         .add(slab(0.09, 0.08, 0.04), GILT, 0, 0.08, 0.31)
         .add(ball(0.2, 1.25, 0.7, 0.95), SUGAR, 0, 0.4, 0);
-      for (const y of [0.2, 0.3]) t.add(ball(0.025), JAM, 0, y, 0.3 - (y - 0.2) * 0.4);
-      t.add(new THREE.CylinderGeometry(0.2, 0.36, 0.72, 18, 1, true, Math.PI * 0.62, Math.PI * 0.76), cape, 0, 0.12, -0.02)
+      for (const y of [0.2, 0.3]) torso.add(ball(0.025), JAM, 0, y, 0.3 - (y - 0.2) * 0.4);
+      torso
+        .add(new THREE.CylinderGeometry(0.2, 0.36, 0.72, 18, 1, true, Math.PI * 0.62, Math.PI * 0.76), cape, 0, 0.12, -0.02)
         .add(
           new THREE.CylinderGeometry(0.19, 0.345, 0.72, 18, 1, true, Math.PI * 0.62, Math.PI * 0.76).scale(-1, 1, 1),
           cape,
@@ -509,11 +521,12 @@ function planOf(kind, side) {
       for (let i = 0; i < 5; i++) tool.add(slab(0.075, 0.018, 0.03), CREAM, 0, 0.02 + i * 0.11, 0.045, 0, 0, 28);
     } else {
       hips.add(tube(0.19, 0.29, 0.34, 4), SLATE, 0, 0.0, 0, 0, 45);
-      t.add(tube(0.25, 0.2, 0.52, 4), SLATE, 0, 0.24, 0, 0, 45)
+      torso
+        .add(tube(0.25, 0.2, 0.52, 4), SLATE, 0, 0.24, 0, 0, 45)
         .add(slab(0.1, 0.46, 0.02), PAPER, 0, 0.26, 0.168, 4)
         .add(slab(0.5, 0.09, 0.3), SOOT, 0, 0.5, 0);
-      for (const y of [0.12, 0.24, 0.36]) t.add(slab(0.035, 0.035, 0.03), GILT, 0, y, 0.185);
-      t.add(slab(0.46, 0.9, 0.03), cape, 0, 0.04, -0.215, 9).add(slab(0.44, 0.1, 0.14), PAPER, 0, 0.54, -0.11);
+      for (const y of [0.12, 0.24, 0.36]) torso.add(slab(0.035, 0.035, 0.03), GILT, 0, y, 0.185);
+      torso.add(slab(0.46, 0.9, 0.03), cape, 0, 0.04, -0.215, 9).add(slab(0.44, 0.1, 0.14), PAPER, 0, 0.54, -0.11);
       skull(0.135, 1.15);
       face(0.135, { nose: 1.2 });
       head
@@ -536,7 +549,7 @@ function planOf(kind, side) {
     }
     arms(loaf ? 0.27 : 0.25, loaf ? 0.41 : 0.47, 0.48, 0.056, loaf ? SUGAR : SLATE);
   }
-  return { pieces: Object.fromEntries(Object.entries(L).map(([name, lump]) => [name, lump.done()])), put };
+  return { pieces: Object.fromEntries(Object.entries(lumps).map(([name, lump]) => [name, lump.done()])), put };
 }
 
 const _plans = new Map();
@@ -562,8 +575,8 @@ function person(kind, side) {
 }
 
 // Puts a body into the pose `at` (see poses.js). Whole-body places are in board squares, turns in degrees.
-function pose(p, at) {
-  const { root, j } = p;
+function pose(body, at) {
+  const { root, j } = body;
   root.visible = at.show > 0;
   root.position.set(at.x, at.y, at.z);
   root.rotation.y = at.yaw * RAD;
@@ -584,7 +597,7 @@ function pose(p, at) {
   j.shinL.rotation.x = at.lk * RAD;
   if (j.mane) j.mane.rotation.x = at.mane * RAD;
   if (j.door) {
-    if (p.side) j.door.position.z = 0.26 + at.door * 0.26;
+    if (body.side) j.door.position.z = 0.26 + at.door * 0.26;
     else j.door.rotation.y = at.door * 115 * RAD;
   }
 }
