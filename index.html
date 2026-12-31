@@ -948,6 +948,7 @@ function chessMind(rules, clock = () => performance.now()) {
   function takeBack() {
     const [m, taken, castle_, ep_, half_, a1, a2, early_, late_, bulk_, piece] = undo.pop(), f = m & 63, t = m >> 6 & 63, kind = piece & 7; mine ^= 8;
     b[f] = piece; b[t] = taken; if (kind === KING) { kings[mine >> 3] = f; if (Math.abs(t - f) === 2) { b[(f + t) / 2] = 0; b[t - f === 2 ? f + 3 : f - 4] = ROOK | mine; } }
+    // Stryker disable next-line ConditionalExpression: onto a passed square another piece leaves the pawn behind it as it was
     if (kind === PAWN && t === ep_) b[t + (mine ? -8 : 8)] = PAWN | mine ^ 8;
     castle = castle_; ep = ep_; half = half_; h1 = a1; h2 = a2; early = early_; late = late_; bulk = bulk_;
   }
@@ -1037,6 +1038,7 @@ function chessMind(rules, clock = () => performance.now()) {
     for (const m of sorted(list(true), 0, ply)) {
       if (stand + 100 * PRICE[b[m >> 6 & 63] & 7] + (m >> 12 ? 900 : 0) + 220 < alpha) continue;             // it couldn't make up for it
       make(m); if (leftHanging()) { takeBack(); continue; }
+      // Stryker disable next-line ArithmeticOperator: only captures and queens are tried, so `ply` only feeds the bound above
       const score = -quiet(-beta, -alpha, ply + 1); takeBack();
       best = Math.max(best, score); alpha = Math.max(alpha, score); if (alpha >= beta) break;
     }

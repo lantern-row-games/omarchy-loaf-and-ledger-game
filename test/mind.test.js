@@ -93,6 +93,7 @@ test('pawns a step from the last row, a saving run of checks, and passing only o
   assert.equal(sum([W, B].flatMap(text => [1, 2, 4].map(depth => mind.look(at(text), depth)))), 257322221);
   assert.equal(mind.look(at('4k3/8/7P/8/8/p7/8/4K3 w - - 0 1'), 1), 55);
   assert.equal(found('4k3/8/7P/8/8/p7/8/4K3 w - - 0 1', { ms: 30 }), 'h7 942 8 18358');
+  assert.equal(found('4k3/8/7P/8/8/p7/8/4K3 b - - 0 1', { ms: 30 }), 'a2 971 9 34119');
   assert.equal(sum([6, 7].map(depth => mind.look(at('6k1/5p1p/6p1/4Q3/8/8/rr5P/7K w - - 0 1'), depth))), 1493363125);
   assert.equal(found('3r2k1/pp3ppp/2n5/8/8/2N5/PP3PPP/3R2K1 w - - 0 1', { ms: 30 }), 'Rxd8+ 18 7 32501');
 });
