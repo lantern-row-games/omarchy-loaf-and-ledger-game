@@ -78,6 +78,7 @@ function update(dt) {
   if (dc || dr) { at = clamp((at >> 3) + dr * s, 0, 7) * 8 + clamp(at % 8 + dc * s, 0, 7); sound(300, 0.025, 'triangle', 300, 0.05); }
   const click = wasClicked(0); if (pointerMoved() || click) { const p = pointed(); if (p !== null) { at = p; if (click) press(p); } } else if (wasPressed('action')) press(at); else if (wasPressed('cancel')) { sel = hint = null; }
 }
+const pausesAway = () => !!g?.clock;   // a clock never runs while the player is in another window
 const clockText = side => { const t = Math.ceil(g.time[side]); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
 let heard = '';                            // whose turn was last read out
 function draw(dt) {

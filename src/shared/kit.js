@@ -20,7 +20,7 @@ export function speaker(words, lang) {
 // Pieces put together the way the language does it, leaving out the empty ones. listed: with commas. sentences:
 // each with a full stop, unless it ends in a mark of its own. Chinese has marks as wide as a letter, and no spaces.
 export const listed = (parts, lang) => parts.filter(Boolean).join(lang === 'zh' ? '，' : ', ');
-export const sentences = (lines, lang) => lines.filter(Boolean).map(line => /[.!?:。！？：…]$/.test(line) ? line : `${line}${lang === 'zh' ? '。' : '.'}`).join(lang === 'zh' ? '' : ' ');
+export const sentences = (lines, lang) => lines.filter(Boolean).map(line => /[.!?:。！？：…](\s?[”»“’」』)）"'])?$/.test(line) ? line : `${line}${lang === 'zh' ? '。' : '.'}`).join(lang === 'zh' ? '' : ' ');
 
 // Colours are '#rrggbb'. contrast: 1 for the same, 21 for black on white. readable: the colour itself, or as
 // near to it as can be read on the ground it stands on. blend: k of the way from a to b.

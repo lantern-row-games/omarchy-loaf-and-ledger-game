@@ -18,6 +18,8 @@ test('a language with one form uses it for every number', () => {
 test('pieces are put together the way the language does it', () => {
   assert.deepEqual([listed(['3-5', '', 'fits'], 'en'), listed(['3-5', undefined, '可以接'], 'zh')], ['3-5, fits', '3-5，可以接']);
   assert.equal(sentences(['One', null, 'Two.', 'Three!', 'Four?', 'Five:'], 'en'), 'One. Two. Three! Four? Five:');
+  assert.equal(sentences(['“Go.”', '«Va !»', '„Geh!“', '‘No?’', '(So.)', '"Stop."', "'Go!'", '« Oui. »', 'Un « non »', 'He said “no”', '”.”x'], 'en'), '“Go.” «Va !» „Geh!“ ‘No?’ (So.) "Stop." \'Go!\' « Oui. » Un « non ». He said “no”. ”.”x.');
+  assert.equal(sentences(['“走。”', '「好！」', '（完。）', '他说“不”'], 'zh'), '“走。”「好！」（完。）他说“不”。');
   assert.equal(sentences(['一', '', '二。', '三！', '四？', '五：', '六…', '七'], 'zh'), '一。二。三！四？五：六…七。');
 });
 test('gaps are filled, and numbers written the way the language does', () => {

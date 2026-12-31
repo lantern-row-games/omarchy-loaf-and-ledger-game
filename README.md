@@ -30,7 +30,7 @@ It then appears in Game Vibes as **Loaf and Ledger**. To remove it: `omarchy gam
 | U | Take back your last move |
 | C, B | On the title: your side, and the clock |
 | N | Start a new game, on the title and at the end |
-| G | Give up, when paused |
+| G | Give up, when paused. Press it twice |
 | I | Read out where things stand |
 | O | Options, when paused or on the title |
 | Esc or P | Pause, resume, or go back to the list |

@@ -64,7 +64,19 @@ const savedGame = () => FIXED_SEED ? null : goodSave(saved.get('state', null));
 // result: 1 I won, -1 I lost, 0 drawn
 function finish(result, title, detail) { hush(); saved.remove_('state'); if (!g.two) { const t = tally[tallyKey()] ??= [0, 0, 0]; t[result > 0 ? 0 : result < 0 ? 1 : 2]++; if (!FIXED_SEED) saved.set('tally', tally); } endRound(result >= 0, { title, detail }); if (result > 0) [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => sound(f, 0.3, 'triangle', f, 0.13), i * 110)); else sound(330, 0.5, 'triangle', 220, 0.14); }
 let heraldTimer = 0; function herald(text, seconds = 1.4) { tell(text); $('herald').textContent = text; $('herald').classList.add('show'); heraldTimer = seconds; }
-$('yield').onclick = resign; for (const id of ['hint', 'undo', 'skip']) $(id).onclick = () => _stepPressed.add(ACTIONS[id === 'skip' ? 'cancel' : id][0]);
+$('yield').onclick = giveUp; for (const id of ['hint', 'undo', 'skip']) $(id).onclick = () => _stepPressed.add(ACTIONS[id === 'skip' ? 'cancel' : id][0]);
 const lastPointer = new THREE.Vector2(); const pointerMoved = () => { if (lastPointer.equals(pointer)) return false; lastPointer.copy(pointer); return true; };
-addEventListener('keydown', e => { if (state === 'paused' && e.key.toLowerCase() === 'g' && !e.repeat && !e.ctrlKey && !e.metaKey) resign(); }); 
+addEventListener('keydown', e => { if (state === 'paused' && e.key.toLowerCase() === 'g' && !e.repeat && !e.ctrlKey && !e.metaKey) giveUp(); }); 
+// Giving up takes a second press, at least 0.4 s after the first. 5 seconds, or leaving the pause screen, takes the
+// question back. A held key or button counts for nothing.
+let givingUp = null;
+function takeBack() { if (!givingUp) return; clearTimeout(givingUp.timer); givingUp = null; fill($('yield'), 'giveUp'); }
+function sureToGiveUp() {
+  if (!givingUp) { givingUp = { at: performance.now(), timer: setTimeout(takeBack, 5000) }; fill($('yield'), 'giveUpSure'); urge(spoken('giveUpSure')); return false; }
+  if (performance.now() - givingUp.at < 400) return false;
+  takeBack(); return true;
+}
+new MutationObserver(() => $('paused').classList.contains('show') || takeBack()).observe($('paused'), { attributeFilter: ['class'] });
+$('yield').addEventListener('keydown', e => { if (e.repeat) e.preventDefault(); });
+function giveUp() { if (sureToGiveUp()) resign(); }
 function resign() { show('playing'); hush(); scenes = []; layout(); const loser = g.two ? match.turn(g) : g.me; finish(g.two ? 1 : -1, g.two ? winsTitle(1 - loser) : say('resigned'), say('gaveUp', { who: SIDES[loser] })); }
