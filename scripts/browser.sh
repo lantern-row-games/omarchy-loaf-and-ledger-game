@@ -5,6 +5,8 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 export PLAYWRIGHT_MCP_ALLOW_UNRESTRICTED_FILE_ACCESS=1
+# With a graphics card the pages are drawn many times faster. SOFT=1 draws without it, as on a computer that has none.
+[[ -n ${SOFT:-} || -n ${PLAYWRIGHT_MCP_CONFIG:-} || ! -e /dev/dri/renderD128 ]] || export PLAYWRIGHT_MCP_CONFIG=$PWD/scripts/browser-gpu.json
 name=$(basename "$PWD"); work=$(mktemp -d); page="file://$PWD/scratch.html#flat"
 node scripts/build.mjs --scratch
 p() { (cd "$work" && playwright-cli -s="$name-test" "$@"); }

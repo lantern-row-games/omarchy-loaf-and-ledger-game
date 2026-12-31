@@ -4,6 +4,7 @@
 // noticed even when no test failed. Here only a change that never ends runs out of time.
 //   node scripts/mutation.mjs <folder with Stryker installed> [jobs] [files...]
 // The tests of a file run one after the other, in the order given, until one notices: put the quick ones first.
+// While the file named by HOLD exists, no new change is tried: a way to pause a long run.
 // "mutation" in package.json says which tests go with which file; the first run is with nothing changed.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -52,6 +53,7 @@ queue.reverse();
 await Promise.all(Array.from({ length: Number(jobs) }, async () => {
   const dir = copy();
   for (let next; (next = queue.pop());) {
+    while (process.env.HOLD && fs.existsSync(process.env.HOLD)) await new Promise(on => setTimeout(on, 5000));
     const { file, source, tests, limits, m } = next, target = path.join(dir, file), [changed, was] = change(source, m.location, m.replacement);
     fs.writeFileSync(target, changed);
     let result = 'unnoticed'; for (let k = 0; k < tests.length && result === 'unnoticed'; k++) result = await run(dir, [tests[k]], limits[k]);

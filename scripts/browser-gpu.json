@@ -1,0 +1,1 @@
+{ "browser": { "launchOptions": { "headless": true, "args": ["--ignore-gpu-blocklist", "--enable-gpu", "--use-gl=angle", "--use-angle=gl-egl"] } } }
