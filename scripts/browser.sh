@@ -15,7 +15,7 @@ p open "$page" >/dev/null; p resize 640 360 >/dev/null
 status=0
 for script in ${@:-test-browser/*.js}; do for (( turn = $(grep -oP 'repeat \K[0-9]+' "$script" || echo 1); turn > 0; turn-- )); do
   # THRIFT=8 draws only every eighth picture, for a computer without a graphics card: the game itself runs at full pace.
-  code=$(cat "$script"); [[ -z ${THRIFT:-} ]] || code="async () => { for (let i = 0; i < 200 && typeof renderer === 'undefined'; i++) await new Promise(r => setTimeout(r, 50)); const draw = renderer.render; let n = 0; renderer.render = function (...all) { if (n++ % $THRIFT === 0) return draw.apply(this, all); }; return (
+  code=$(cat "$script"); [[ -z ${THRIFT:-} ]] || code="async () => { let n = 0; const next = () => { n++; requestAnimationFrame(next); }, gl = WebGL2RenderingContext.prototype; next(); for (const name of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'drawRangeElements']) { const draw = gl[name]; gl[name] = function (...all) { if (n % $THRIFT === 0) draw.apply(this, all); }; } return (
 $code
 )(); }"
   result=$(p eval "$code" | sed -n 2p | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const r=JSON.parse(JSON.parse(s));console.log(r.ok?"ok  ":"FAIL",JSON.stringify(r))}catch{console.log("FAIL no answer:",s)}})') || true
