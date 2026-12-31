@@ -29,6 +29,8 @@ jobs:
         run: npm test
       - name: Coverage must stay at 100% (lines, branches, functions)
         run: npm run coverage
+      - name: Mutation results that came with the code
+        run: node scripts/mutation-current.mjs
       - name: Into how many parts the mutation run is split ("mutationParts" in package.json)
         id: parts
         run: |
@@ -62,9 +64,12 @@ jobs:
         env:
           THRIFT: 8
 
+  # While a game is in development, in a private repository, its mutation tests run on the developer's computer: their
+  # numbers are in mutation-results.json. Once it is public they run here on every push. By hand they run here any time.
   mutation:
     name: Mutation score must stay at 100% (${{ matrix.part }})
     needs: test
+    if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false

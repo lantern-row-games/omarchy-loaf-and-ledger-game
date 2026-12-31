@@ -30,7 +30,7 @@ function endRound(won, { title, detail } = {}) {
   show(won ? 'won' : 'over');
 }
 
-for (const line of document.querySelectorAll('.leave')) line.hidden = history.length <= 1;
+for (const line of document.querySelectorAll('.leave')) line.hidden = !canLeave();
 
 // A game with a clock, or that never stands still, says `const pausesAway = () => true;` and pauses when the player
 // turns to another window.
@@ -61,14 +61,14 @@ function _frame(dt) {
   } else if (wasPressed('help') && state !== 'playing') {
     _helpFrom = state;
     show('help');
-  } else if ((state === 'title' || state === 'over' || state === 'won') && wasPressed('pause') && history.length > 1) {
-    history.back();                                      // back to Game Vibes, which opened the game
+  } else if ((state === 'title' || state === 'over' || state === 'won') && wasPressed('pause') && canLeave()) {
+    leaveGame();                                         // back to Game Vibes, which opened the game
   } else if (state === 'title' || state === 'over' || state === 'won') {
     const kept = typeof screenInput === 'function' && [..._pressed].some(key => screenInput(key));
     if (!kept && (wasPressed('action') || wasClicked(0))) startRound();
   } else if (state === 'paused') {
     if (wasPressed('pause')) show('playing');
-    else if (wasPressed('leave') && history.length > 1) history.back();   // back to Game Vibes, mid-round
+    else if (wasPressed('leave') && canLeave()) leaveGame();   // back to Game Vibes, mid-round
     else if (typeof pausedInput === 'function') for (const key of _pressed) pausedInput(key);
   } else if (wasPressed('pause')) {
     show('paused');

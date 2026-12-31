@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { blend, caller, contrast, listed, logbook, pacer, padKeys, pickLanguage, readable, sentences, speaker, toward } from '../src/shared/kit.js';
+import { blend, caller, contrast, listed, logbook, onWeb, pacer, padKeys, pickLanguage, readable, sentences, speaker, toward } from '../src/shared/kit.js';
 
 const WORDS = { en: { hi: 'Hi {who}', n: { one: '{n} tile', other: '{n} tiles' }, only: 'Only here {Space}' }, pt: { hi: 'Olá {who}', n: { one: '{n} pedra', other: '{n} pedras' } } };
 
@@ -131,4 +131,10 @@ test('the stick goes from button to button on a screen', () => {
   assert.deepEqual(['ArrowDown', 'ArrowUp'].map(way => toward(spots.slice(0, 3), 1, way)), [1, 1]);     // only one row
   assert.equal(toward([[15, 0], [10, 30], [20, 30]].map(([x, y]) => ({ x, y })), 0, 'ArrowDown'), 1);     // two just as near: the first
   assert.equal(toward(spots, -1, 'ArrowLeft'), 0);
+});
+test('a website is told from Game Vibes, which opens a file or this computer', () => {
+  const web = url => onWeb(new URL(url));
+  for (const url of ['https://example.org/dominoes/', 'http://example.org/', 'https://localhost.example.org/', 'https://my-localhost/', 'http://127.0.0.10/', 'http://1.127.0.0.1.example/']) assert.equal(web(url), true, url);
+  for (const url of ['file:///home/someone/index.html', 'http://localhost:8080/', 'http://127.0.0.1:9000/x', 'http://[::1]:80/', 'blob:https://example.org/1']) assert.equal(web(url), false, url);
+  assert.equal(onWeb({ protocol: 'xhttp:', hostname: 'example.org' }), false); assert.equal(onWeb({ protocol: 'https:x', hostname: 'example.org' }), false);
 });

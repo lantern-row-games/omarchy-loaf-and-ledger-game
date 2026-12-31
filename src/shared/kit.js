@@ -98,3 +98,6 @@ export function toward(spots, at, way) {
   const far = i => (rows[i] > 0 ? rows[i] : rows[i] + 1000) * 10000 + Math.abs(spots[i].x - here.x);
   return spots.reduce((best, _, i) => far(i) < far(best) ? i : best, at);
 }
+
+// Whether the game was opened from a website. Game Vibes opens it as a file, or from this computer.
+export const onWeb = ({ protocol, hostname }) => /^https?:$/.test(protocol) && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(hostname);

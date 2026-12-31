@@ -36,6 +36,9 @@ const LANG = pickLanguage(WORDS, [saved.get('lang', null), Intl.DateTimeFormat()
 const tagOf = lang => lang === 'zh' ? 'zh-CN' : lang;      // for the page: it picks the shapes of the letters, and the reader's voice
 document.documentElement.lang = tagOf(LANG);
 
+// The way out: back to Game Vibes, which opened the game, or on a website to the page above it, with all the games.
+const WEB = onWeb(location), canLeave = () => WEB || history.length > 1, leaveGame = () => { if (WEB) location.href = '../'; else history.back(); };
+
 // Seeded randomness, so #seed=1 plays the same round on every run.
 const FIXED_SEED = launchParam('seed') !== null;
 let _seed = Number(launchParam('seed') ?? Date.now()) >>> 0;
@@ -57,7 +60,7 @@ try {
   document.querySelector('.screen .dim').textContent = error.message;
   addEventListener('keydown', event => {
     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
-    if (event.code === 'Escape' || event.key.toLowerCase() === 'q') history.back();
+    if (event.code === 'Escape' || event.key.toLowerCase() === 'q') leaveGame();
   });
   throw error;
 }

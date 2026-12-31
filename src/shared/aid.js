@@ -36,6 +36,7 @@ if (!document.querySelector('#over [data-say="optionsKey"]')) $('again').insertA
 const SCREENS = ['title', 'paused', 'over', 'help', 'options'];
 for (const id of SCREENS) { const box = $(id).firstElementChild, head = box.querySelector('h1'); head.id ||= `${id}-name`; box.tabIndex = -1; box.setAttribute('role', 'dialog'); box.setAttribute('aria-labelledby', head.id); }
 $('over').firstElementChild.setAttribute('aria-describedby', 'over-detail'); $('log').setAttribute('aria-label', say('optLog')); renderer.domElement.setAttribute('aria-hidden', 'true');
+if (WEB) for (const el of document.querySelectorAll('[data-say="leave"]')) el.dataset.say = 'leaveWeb';
 for (const el of document.querySelectorAll('[data-say]')) fill(el, el.dataset.say);
 
 // Whatever is behind a screen can't be reached while it is up, and the screen is read out as it opens.
@@ -120,14 +121,14 @@ function _padGrab(pads) {
 }
 function closeOptions() { if (_onKeys) { openOptions(); $('to-keys').querySelector('button').focus(); return; } show(_optionsFrom); if (_optionsBy?.isConnected) _optionsBy.focus(); }
 $('options').addEventListener('keydown', event => { const by = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key]; if (!by || event.target.id === 'log') return; const all = [...$('settings').querySelectorAll('button')], i = all.indexOf(document.activeElement); all[(i + by + all.length) % all.length].focus(); });
-for (const [id, act] of [['begin', () => startRound()], ['resume', () => startRound()], ['again', () => startRound()], ['go-on', () => show('playing')], ['leave', () => history.back()], ['to-options', () => openOptions()], ['to-options-too', () => openOptions()], ['to-options-end', () => openOptions()]]) if ($(id)) $(id).onclick = act;
+for (const [id, act] of [['begin', () => startRound()], ['resume', () => startRound()], ['again', () => startRound()], ['go-on', () => show('playing')], ['leave', () => leaveGame()], ['to-options', () => openOptions()], ['to-options-too', () => openOptions()], ['to-options-end', () => openOptions()]]) if ($(id)) $(id).onclick = act;
 
 // The screens with a gamepad: the stick or the cross moves the focus, A presses, B goes back. With nothing chosen, A
 // does what Space does, or goes on from a pause. Start and the buttons in PAD do what they do for keys.
 function _menu(key) {
   const items = [...document.querySelectorAll('.screen.show :is(button, select, input, textarea, a[href])')].filter(e => !e.disabled && e.getClientRects().length), at = items.indexOf(document.activeElement);
   document.body.classList.add('by-pad');
-  if (key === 'back') { if (state === 'options') closeOptions(); else if (state === 'help') show(_helpFrom); else if (state === 'paused') show('playing'); else if (state === 'title' && history.length > 1) history.back(); return; }
+  if (key === 'back') { if (state === 'options') closeOptions(); else if (state === 'help') show(_helpFrom); else if (state === 'paused') show('playing'); else if (state === 'title' && canLeave()) leaveGame(); return; }
   if (key.startsWith('Arrow') && items.length) return items[toward(items.map(e => { const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }), at, key)].focus();
   if (key === 'press' && at >= 0) return items[at].click();
   if (key === 'press' && state === 'paused' && $('go-on')) return $('go-on').click();
