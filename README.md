@@ -14,7 +14,7 @@ The town of Upper Crust bakes. The Office of Everything counts, and has put a ta
 ## Install
 
 ```bash
-omarchy games vibes install <address of this repository>
+omarchy games vibes install https://github.com/JoaoGFarias/omarchy-loaf-and-ledger-game.git
 ```
 
 It then appears in Game Vibes as **Loaf and Ledger**. To remove it: `omarchy games vibes remove loaf-and-ledger`.
