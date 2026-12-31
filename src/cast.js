@@ -92,7 +92,6 @@ function planOf(kind, side) {
   const skin = SKIN[(kind * 3 + side * 2) % 7];
   const cloth = loaf ? CREAM : SLATE;
   const dark = loaf ? CRUST : SOOT;
-  const trim = loaf ? JAM : PAPER;
   // Limbs: round sleeves for the Loaf, square ones for the Ledger.
   const limb = (upper, lower, end, x, y, long, thick, color, tip, foot) => {
     const half = long / 2;

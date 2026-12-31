@@ -102,7 +102,7 @@ function over() {
 function commit(m) {
   const taken = [...game.p.b];
   const what = match.play(game, m);
-  const { from, to, kind, side, victim, passing, castles, promotion } = what;
+  const { from, to, victim, passing, castles, promotion } = what;
   const actor = actors.get(from);
   const loser = victim ? actors.get(victim.at) : null;
   const style = how();
@@ -413,18 +413,8 @@ const clockText = side => {
   return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
 };
 
-let heard = ''; // whose turn was last read out
-function draw(dt) {
-  if (state !== 'playing' && !scenes.length) hear();
-  drawTable(dt);
-  const playing = state === 'playing';
-  const stirring = drawStage(state === 'paused' || state === 'options' || state === 'help' ? 0 : dt);
-  const idle = playing && mine() && !scenes.length && !finished;
-  const now = [game.list.length, sel, hint, promo?.to, at, idle, state].join();
-  moving = stirring || now !== drawn || view.k > 0;
-  drawn = now;
-  shadows(stirring || !calm() || now !== told || !playing);
-  music(98, [0, 2, 4, 5, 7, 9, 10], !!fight || (playing && inCheck()), playing || state === 'title');
+let heard = ''; // Marks on the squares: the last move, where the chosen piece may go, check, the cursor and the hint.
+function layMarks(idle) {
   const lay = (m, s) => {
     m.visible = s !== null && s !== undefined;
     if (m.visible) {
@@ -448,6 +438,31 @@ function draw(dt) {
     m.visible = opt.letters === 1;
     m.rotation.z = flipped() ? Math.PI : 0;
   }
+  return last;
+}
+
+function showStatus(last, idle) {
+  $('lastmove').hidden = last === undefined;
+  if (last !== undefined) put_('lastmove', `${square(last & 63)}–${square((last >> 6) & 63)}`);
+  $('clocks').hidden = !game.clock;
+  if (game.clock) put_('clocks', `${SIDES[0]} ${clockText(0)} · ${SIDES[1]} ${clockText(1)}`);
+  put_('foe', game.two ? say('twoPlayers') : LEVEL_NAMES[game.level]);
+  put_('tip', !idle ? '' : promo ? say('promote') : sel !== null ? say('tipLand') : say(inCheck() ? 'tipCheck' : 'tipPiece'));
+}
+
+// whose turn was last read out
+function draw(dt) {
+  if (state !== 'playing' && !scenes.length) hear();
+  drawTable(dt);
+  const playing = state === 'playing';
+  const stirring = drawStage(state === 'paused' || state === 'options' || state === 'help' ? 0 : dt);
+  const idle = playing && mine() && !scenes.length && !finished;
+  const now = [game.list.length, sel, hint, promo?.to, at, idle, state].join();
+  moving = stirring || now !== drawn || view.k > 0;
+  drawn = now;
+  shadows(stirring || !calm() || now !== told || !playing);
+  music(98, [0, 2, 4, 5, 7, 9, 10], !!fight || (playing && inCheck()), playing || state === 'title');
+  const last = layMarks(idle);
   document.body.classList.toggle('playing', playing);
   if (heraldTimer > 0 && (heraldTimer -= dt) <= 0) $('herald').classList.remove('show');
   const text = say(game.two ? 'turnOf' : mine() ? 'yourTurn' : 'thinks', { who: SIDES[sideNow()] });
@@ -461,12 +476,7 @@ function draw(dt) {
     $('turn').dataset.side = sideNow();
     $('check').hidden = !inCheck();
   }
-  $('lastmove').hidden = last === undefined;
-  if (last !== undefined) put_('lastmove', `${square(last & 63)}–${square((last >> 6) & 63)}`);
-  $('clocks').hidden = !game.clock;
-  if (game.clock) put_('clocks', `${SIDES[0]} ${clockText(0)} · ${SIDES[1]} ${clockText(1)}`);
-  put_('foe', game.two ? say('twoPlayers') : LEVEL_NAMES[game.level]);
-  put_('tip', !idle ? '' : promo ? say('promote') : sel !== null ? say('tipLand') : say(inCheck() ? 'tipCheck' : 'tipPiece'));
+  showStatus(last, idle);
   const reads = [game.list.length, sel, at, idle].join();
   if (reads !== told) {
     told = reads;
