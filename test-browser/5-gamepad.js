@@ -108,4 +108,4 @@ async () => {
   if (out.again) await press(START);
   T.show('title');
   return JSON.stringify({ ok: !errs.length && Object.values(out).every(Boolean), out, errs });
-};
+}

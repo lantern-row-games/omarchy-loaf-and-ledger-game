@@ -204,4 +204,4 @@ async () => {
   T.opt.two = 0;
   localStorage.removeItem('probe');
   return JSON.stringify({ ok: !errs.length && Object.values(out).every(Boolean), out, errs: errs.slice(0, 5) });
-};
+}

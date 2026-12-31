@@ -114,4 +114,4 @@ async () => {
   const plain = location.hash.replace(/&palette=.*/, '');
   history.replaceState(null, '', next?.[1] ? `${plain}&palette=${encodeURIComponent(JSON.stringify(palette))}` : plain);
   return JSON.stringify({ ok: !errs.length, lang, chosen: turns[turn], letters: letters.size, shapes: told, errs: errs.slice(0, 8) });
-};
+}

@@ -115,4 +115,4 @@ async () => {
     await key('m', 'KeyM');
   }
   return JSON.stringify({ ok: !errs.length && Object.values(out).every(Boolean), again, out, errs: errs.slice(0, 6) });
-};
+}

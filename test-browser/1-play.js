@@ -69,4 +69,4 @@ async () => {
   out.again = await until(() => T.g.list.length === 2 && !T.busy && T.mine());
   localStorage.setItem('probe', JSON.stringify(T.g.list));
   return JSON.stringify({ ok: !errs.length && Object.values(out).every(Boolean), out, errs });
-};
+}

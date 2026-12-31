@@ -127,7 +127,11 @@ for (const file of files) {
   const isFunction = path.basename(path.dirname(path.resolve(file))) === 'test-browser';
   try {
     let now = await tidy(isFunction ? `(${was.trim().replace(/;$/, '')});` : was);
-    if (isFunction) now = `${now.trim().replace(/^;?\(([\s\S]*)\);$/, '$1')}\n`;
+    if (isFunction) {
+      now = `${now.trim().replace(/;$/, '')}\n`;
+      if (acorn.parseExpressionAt(now, 0, { ecmaVersion: 'latest' }).end !== now.trimEnd().length)
+        throw Error('it must stay a plain function');
+    }
     if (now === was) continue;
     console.log(process.env.CHECK ? `${file} isn't tidy: run \`npm run tidy\`` : `${file} tidied`);
     if (process.env.CHECK) bad++;
