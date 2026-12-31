@@ -11,6 +11,8 @@ The town of Upper Crust bakes. The Office of Everything counts, and has put a ta
 - Four levels. The computer thinks in the background. In matches, Even beat Gentle in 39 games of 40, Hard beat Even in all 40, and Master beat Hard in 19 of 20 and drew the other.
 - Two players at one computer, hints, undo, a clock if you want one, and a saved game that waits for you.
 
+The [story](docs/STORY.md) and the [walkthrough](docs/WALKTHROUGH.md) give everything away. [TECHNICAL.md](docs/TECHNICAL.md) says how it is built.
+
 ## Install
 
 ```bash
