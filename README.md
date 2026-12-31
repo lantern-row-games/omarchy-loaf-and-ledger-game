@@ -54,9 +54,10 @@ Change the parts in `src/`, then run `npm run build` to put them together into `
 
 - `npm test` runs the unit tests and checks that `index.html` is up to date. The rules are held to published counts of positions from six positions, and so is the faster board the computer player uses.
 - `npm run coverage` holds the rules, the computer player, the game, the walking and the fights to 100% coverage.
+- `npm run mutation` changes the code in small ways and expects a test to notice each one; it leaves out `src/scenes.js` and `src/pose-tables.js`, choreography and poses that only an eye can judge.
 - `npm run levels 2 3 10` plays level 2 against level 3, ten pairs of games.
 - `npm run browser` plays the game in a headless browser, all 30 fights for both armies included.
-- The fights are data, in `src/scenes.js`: who stands how, when. `src/cast.js` builds the people, `src/stage.js` moves them. All texts are in `src/words.js`.
+- The fights are data, in `src/scenes.js`: who stands how, when, with the poses in `src/pose-tables.js`. `src/cast.js` builds the people, `src/stage.js` moves them. All texts are in `src/words.js`.
 
 ## Notes
 

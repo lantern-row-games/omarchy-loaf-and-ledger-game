@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { along, approach, lengthOf, wayRound, wayTo } from '../src/walk.js';
-import { rules, sq } from '../testlib/helpers.js';
+import { dice, rules, sq, sum } from '../testlib/helpers.js';
 
 const none = new Array(64).fill(0), start = [...rules.initial().b], nearest = (way, taken, but) => { let near = Infinity; for (let d = 0; d <= lengthOf(way); d += 0.05) { const p = along(way, d); taken.forEach((v, s) => { if (v && !but.includes(s)) near = Math.min(near, Math.hypot(p.x - s % 8, p.y - (s >> 3))); }); } return near; };
 
@@ -25,3 +25,15 @@ test('the way to a fight ends one square before it', () => {
   for (const [a, b] of [['d1', 'd7'], ['e4', 'd5'], ['b1', 'c3'], ['a1', 'a2']]) { const dir = approach(none, sq(a), sq(b)), way = wayTo(none, sq(a), sq(b), dir), last = way.at(-1); assert.deepEqual(way[0], { x: sq(a) % 8, y: sq(a) >> 3 }); assert.ok(Math.abs(Math.hypot(last.x - sq(b) % 8, last.y - (sq(b) >> 3)) - 1) < 0.02, `${a} ${b}`); }
   assert.equal(wayTo(none, sq('a1'), sq('a2'), { x: 0, y: 1 }).length, 1);
 });
+// Ways and sides over all sorts of crowds, as recorded: a change meant to alter how people walk has to record them anew.
+const crowds = () => { const luck = dice(3); return Array.from({ length: 240 }, (_, i) => { const taken = Array.from({ length: 64 }, () => luck() < [0.1, 0.3, 0.55, 0.9][i % 4] ? 1 : 0), a = luck() * 64 | 0, b = (a + 1 + (luck() * 63 | 0)) % 64; taken[a] = taken[b] = 1; return [taken, a, b]; }); };
+const points = way => way.flatMap(p => [p.x, p.y]);
+test('the ways round all sorts of crowds are the recorded ones', () => assert.equal(sum(crowds().flatMap(([taken, a, b]) => points(wayRound(taken, a, b)))), 516647965));
+test('the sides to go from, and the ways there, are the recorded ones', () => {
+  assert.equal(sum(crowds().flatMap(([taken, a, b]) => { const d = approach(taken, a, b); return [d.x, d.y, ...points(wayTo(taken, a, b, d))]; })), -950400923);
+  assert.equal(sum(Array.from({ length: 64 * 64 }, (_, i) => [i >> 6, i & 63]).filter(([a, b]) => a !== b).flatMap(([a, b]) => Object.values(approach(none, a, b)))), 1266880741);
+});
+test('with the same room on both sides one goes the first way round', () => {
+  const taken = [...none]; taken[sq('d4')] = 1; assert.ok(approach(taken, sq('d1'), sq('d5')).x < 0);
+});
+test('at a corner of the way one still faces along the stretch just walked, or the next', () => assert.equal(along([{ x: 0, y: 0 }, { x: 0, y: 2 }, { x: 1, y: 2 }], 2).toward, Math.PI / 2));

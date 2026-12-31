@@ -11,7 +11,7 @@ export function chessMatch(rules) {
   // What a move does, for the stage: who goes where, who is taken and on which square, who else moves.
   function meaning(p, m) {
     const f = from(m), t = to(m), kind = rules.kindAt(p, f), side = p.white ? 0 : 1, passing = kind === PAWN && t === p.ep && f % 8 !== t % 8, at = passing ? t + (side ? 8 : -8) : t;
-    const castles = kind === KING && Math.abs(t - f) === 2 ? { from: t > f ? f + 3 : f - 4, to: (f + t) / 2 } : null;
+    const castles = kind === KING && Math.abs(t - f) === 2 ? { from: t - f === 2 ? f + 3 : f - 4, to: (f + t) / 2 } : null;
     return { from: f, to: t, kind, side, victim: p.b[at] ? { kind: rules.kindAt(p, at), at } : null, passing, castles, promotion: rules.promotion(m) };
   }
   // Plays a legal move and says what it meant.

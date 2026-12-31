@@ -24,15 +24,16 @@ export function chessMind(rules, clock = () => performance.now()) {
     (mid, r, out) => [360 + 4 * out - 10 - (r ? 0 : 12), 305 + 3 * out - 10],
     (mid, r) => [480 + 3 * mid + (r === 6 ? 14 : 0), 520 + (r === 6 ? 12 : 0)],
     (mid, r, out) => [1010 + 2 * out - (r ? 0 : 3), 945 + 6 * out - 20],
-    (mid, r, out) => [r === 0 ? CORNER[mid] : -22 * Math.min(r, 3), 10 * out - 30],
+    (mid, r, out) => [r === 0 ? CORNER[mid] : -22 * Math.min(r, 3), 10 * out],
   ];
   for (let kind = PAWN; kind <= KING; kind++) for (let s = 0; s < 64; s++) {
     const x = s % 8, r = s >> 3, mid = Math.min(x, 7 - x), [early, late] = worth[kind](mid, r, mid + Math.min(r, 7 - r));
     EARLY[(kind | 8) << 6 | s] = early; LATE[(kind | 8) << 6 | s] = late; EARLY[kind << 6 | s ^ 56] = -early; LATE[kind << 6 | s ^ 56] = -late;
   }
 
+  // Stryker disable next-line ArrayDeclaration: `load` sets all of these anew
   const b = new Int8Array(64), kings = [0, 0], undo = [], path1 = new Int32Array(1024), path2 = new Int32Array(1024);
-  let mine = 8, castle = 0, ep = -1, half = 0, h1 = 0, h2 = 0, early = 0, late = 0, bulk = 0, ply0 = 0;
+  let mine = 8, castle = 0, ep = 0, half = 0, h1 = 0, h2 = 0, early = 0, late = 0, bulk = 0, ply0 = 0;
   function set(s, piece) { b[s] = piece; const i = piece << 6 | s; h1 ^= PIECE1[i]; h2 ^= PIECE2[i]; early += EARLY[i]; late += LATE[i]; bulk += WEIGHT[piece & 7]; if ((piece & 7) === KING) kings[piece >> 3] = s; }
   function clear(s) { const piece = b[s], i = piece << 6 | s; b[s] = 0; h1 ^= PIECE1[i]; h2 ^= PIECE2[i]; early -= EARLY[i]; late -= LATE[i]; bulk -= WEIGHT[piece & 7]; }
   // An en passant square counts only if a pawn stands ready to use it, as it does for a position coming up again.
@@ -40,21 +41,21 @@ export function chessMind(rules, clock = () => performance.now()) {
   const salted = () => { h1 ^= CASTLE1[castle] ^ EP1[ep + 1]; h2 ^= CASTLE2[castle] ^ EP2[ep + 1]; };
   function load(p) {
     b.fill(0); h1 = h2 = early = late = bulk = 0; undo.length = 0; mine = p.white ? 8 : 0; castle = p.castle; half = p.halfmove;
-    for (let s = 0; s < 64; s++) if (p.b[s]) set(s, p.b[s]);
-    ep = p.ep < 0 ? -1 : passing(p.ep); salted(); if (!mine) { h1 ^= TURN1; h2 ^= TURN2; }
+    p.b.forEach((piece, s) => { if (piece) set(s, piece); });
+    ep = passing(p.ep); salted(); if (!mine) { h1 ^= TURN1; h2 ^= TURN2; }
   }
   function make(m) {
     const f = m & 63, t = m >> 6 & 63, piece = b[f], kind = piece & 7, taken = b[t]; undo.push([m, taken, castle, ep, half, h1, h2, early, late, bulk, piece]); salted(); half++;
     if (taken) { clear(t); half = 0; }
     clear(f); set(t, m >> 12 ? m >> 12 | mine : piece); const was = ep; ep = -1; castle &= RIGHTS[f] & RIGHTS[t];
     if (kind === PAWN) { half = 0; if (t === was) clear(t + (mine ? -8 : 8)); }
-    else if (kind === KING && Math.abs(t - f) === 2) { const rook = t > f ? f + 3 : f - 4; clear(rook); set((f + t) / 2, ROOK | mine); }
+    else if (kind === KING && Math.abs(t - f) === 2) { const rook = t - f === 2 ? f + 3 : f - 4; clear(rook); set((f + t) / 2, ROOK | mine); }
     mine ^= 8; if (kind === PAWN && Math.abs(t - f) === 16) ep = passing((f + t) / 2);
     salted(); h1 ^= TURN1; h2 ^= TURN2;
   }
   function takeBack() {
     const [m, taken, castle_, ep_, half_, a1, a2, early_, late_, bulk_, piece] = undo.pop(), f = m & 63, t = m >> 6 & 63, kind = piece & 7; mine ^= 8;
-    b[f] = piece; b[t] = taken; if (kind === KING) { kings[mine >> 3] = f; if (Math.abs(t - f) === 2) { b[(f + t) / 2] = 0; b[t > f ? f + 3 : f - 4] = ROOK | mine; } }
+    b[f] = piece; b[t] = taken; if (kind === KING) { kings[mine >> 3] = f; if (Math.abs(t - f) === 2) { b[(f + t) / 2] = 0; b[t - f === 2 ? f + 3 : f - 4] = ROOK | mine; } }
     if (kind === PAWN && t === ep_) b[t + (mine ? -8 : 8)] = PAWN | mine ^ 8;
     castle = castle_; ep = ep_; half = half_; h1 = a1; h2 = a2; early = early_; late = late_; bulk = bulk_;
   }
@@ -72,6 +73,7 @@ export function chessMind(rules, clock = () => performance.now()) {
   function list(loud) {
     const out = [], up = mine ? 8 : -8;
     const pawn = (f, t) => { if (t < 8 || t > 55) { out.push(f | t << 6 | QUEEN << 12); if (!loud) out.push(f | t << 6 | KNIGHT << 12, f | t << 6 | ROOK << 12, f | t << 6 | BISHOP << 12); } else out.push(f | t << 6); };
+    // Stryker disable next-line EqualityOperator: past the board there is nobody
     for (let f = 0; f < 64; f++) {
       const piece = b[f], kind = piece & 7; if (!piece || (piece & 8) !== mine) continue;
       if (kind === PAWN) {
@@ -92,59 +94,77 @@ export function chessMind(rules, clock = () => performance.now()) {
   function count(depth) { let n = 0; for (const m of list(false)) { make(m); if (!leftHanging()) n += depth > 1 ? count(depth - 1) : 1; takeBack(); } return n; }
 
   // ---- Judging a position, for the side to play, in hundredths of a pawn
-  const files = [new Uint8Array(10), new Uint8Array(10)], first = [new Uint8Array(10), new Uint8Array(10)], units = [0, 0], span = (a, c) => Math.max(Math.abs(a % 8 - c % 8), Math.abs((a >> 3) - (c >> 3)));
+  const files = [new Uint8Array(10), new Uint8Array(10)], first = [new Uint8Array(10), new Uint8Array(10)],
+    // Stryker disable next-line ArrayDeclaration: `judge` sets both anew
+    units = [0, 0], span = (a, c) => Math.max(Math.abs(a % 8 - c % 8), Math.abs((a >> 3) - (c >> 3)));
   function judge() {
-    let e = early, l = late; units[0] = units[1] = 0; let pawns = 0;
+    let e = early, l = late; units[0] = units[1] = 0; let pawns = false;
     for (const side of [0, 1]) { files[side].fill(0); first[side].fill(7); }
     // first: how far back, seen from its own side, the last pawn on a file stands
-    for (let s = 8; s < 56; s++) if ((b[s] & 7) === PAWN) { const side = b[s] >> 3, r = side ? s >> 3 : 7 - (s >> 3), x = s % 8 + 1; pawns++; files[side][x]++; if (r < first[side][x]) first[side][x] = r; }
+    // Stryker disable next-line EqualityOperator: no pawn stands on the last row
+    for (let s = 8; s < 56; s++) if ((b[s] & 7) === PAWN) { const side = b[s] >> 3, r = side ? s >> 3 : 7 - (s >> 3), x = s % 8 + 1; pawns = true; files[side][x]++; first[side][x] = Math.min(first[side][x], r); }
     const bishops = [0, 0];
+    // Stryker disable next-line EqualityOperator: past the board there is nobody
     for (let s = 0; s < 64; s++) {
       const piece = b[s]; if (!piece) continue; const kind = piece & 7, side = piece >> 3, sign = side ? 1 : -1, own = files[side], x = s % 8 + 1, foe = kings[side ^ 1];
       if (kind === PAWN) {
-        const r = side ? s >> 3 : 7 - (s >> 3), other = first[side ^ 1]; if (own[x] > 1) { e -= 6 * sign; l -= 14 * sign; } if (!own[x - 1] && !own[x + 1]) { e -= 10 * sign; l -= 12 * sign; }
-        if (7 - other[x] <= r && 7 - other[x - 1] <= r && 7 - other[x + 1] <= r) { e += 3 * r * sign; l += (r * r * 3 + 4 * (span(foe, s) - span(kings[side], s))) * sign; }
-      } else if (kind === KING) { let shield = 0; if (x > 6 || x < 4) for (const dx of [-1, 0, 1]) if (own[x + dx] && first[side][x + dx] < 3) shield++; e += 11 * shield * sign; }
+        const r = side ? s >> 3 : 7 - (s >> 3), other = first[side ^ 1]; if (own[x] > 1) { e -= sign * 6; l -= sign * 14; } if (!own[x - 1] && !own[x + 1]) { e -= sign * 10; l -= sign * 12; }
+        if (Math.min(other[x - 1], other[x], other[x + 1]) >= 7 - r) { e += sign * 3 * r; l += sign * (r * r * 3 + 4 * (span(foe, s) - span(kings[side], s))); }
+      } else if (kind === KING) { let shield = 0; if (x > 6 || x < 4) for (const dx of [-1, 0, 1]) if (own[x + dx] && first[side][x + dx] < 3) shield++; e += sign * 11 * shield; }
       else {
         let open = 0, press = 0; units[side] += WEIGHT[kind];
         if (kind === KNIGHT) for (const t of LEAPS[s]) { if (!b[t] || (b[t] & 8) !== (piece & 8)) open++; if (span(t, foe) < 2) press++; }
         else for (let d = kind === BISHOP ? 4 : 0, end = kind === ROOK ? 4 : 8; d < end; d++) for (const t of RAYS[s][d]) { if (span(t, foe) < 2) press++; if (b[t]) { if ((b[t] & 8) !== (piece & 8)) open++; break; } open++; }
-        e += (MOBILE[kind] * open + 7 * press) * sign; l += MOBILE[kind] * open * sign;
-        if (kind === BISHOP && ++bishops[side] === 2) { e += 28 * sign; l += 42 * sign; }
-        if (kind === ROOK && !own[x]) { e += (files[side ^ 1][x] ? 10 : 24) * sign; l += 8 * sign; }
+        e += sign * (MOBILE[kind] * open + 7 * press); l += sign * MOBILE[kind] * open;
+        if (kind === BISHOP && ++bishops[side] === 2) { e += sign * 28; l += sign * 42; }
+        if (kind === ROOK && !own[x]) { e += sign * (files[side ^ 1][x] ? 10 : 24); l += sign * 8; }
       }
     }
     if (!pawns && units[0] < 2 && units[1] < 2) return 0;
     // With no pawns left to the weaker side, the stronger is paid for driving its king to the edge and coming nearer.
-    for (const side of [0, 1]) if (units[side] - units[side ^ 1] > 1 && !units[side ^ 1]) { const k = kings[side ^ 1], out = Math.min(k % 8, 7 - k % 8) + Math.min(k >> 3, 7 - (k >> 3)); l += (side ? 1 : -1) * (90 - 14 * out - 7 * span(kings[0], kings[1])); }
+    for (const side of [0, 1]) if (units[side] > 1 && !units[side ^ 1]) { const k = kings[side ^ 1], out = Math.min(k % 8, 7 - k % 8) + Math.min(k >> 3, 7 - (k >> 3)); l += (side ? 1 : -1) * (90 - 14 * out - 7 * span(kings[0], kings[1])); }
     const many = Math.min(bulk, 24), score = (e * many + l * (24 - many)) / 24 | 0;
     return (mine ? score : -score) + 8;
   }
 
   // ---- Looking ahead
   const SLOTS = 1 << 18, key1 = new Int32Array(SLOTS), key2 = new Int32Array(SLOTS), moveAt = new Int32Array(SLOTS), scoreAt = new Int32Array(SLOTS), depthAt = new Int8Array(SLOTS), kindOf = new Int8Array(SLOTS);   // kindOf: 1 exact, 2 at least, 3 at most
-  const PRICE = [0, 1, 3, 3, 5, 9, 20], history = new Int32Array(1024), killers = new Int32Array(256); let nodes = 0, stop = false, deadline = 0;
+  const PRICE = [0, 1, 3, 3, 5, 9, 20], history = new Int32Array(1024), killers = new Int32Array(256); let nodes = 0, stop, deadline = 0;
+  // A score this far out is a mate, counted in half-moves from here.
+  // Stryker disable next-line EqualityOperator: no mate is exactly this long
+  const mating = s => Math.abs(s) > MATE - 200;
   function sorted(moves, best, ply) {
     const score = m => { if (m === best) return 1e9; const taken = b[m >> 6 & 63] & 7, piece = b[m & 63]; return taken || m >> 12 ? 1e8 + 100 * PRICE[taken] + 100 * (m >> 12) - PRICE[piece & 7] : m === killers[ply * 2] ? 9e7 : m === killers[ply * 2 + 1] ? 8e7 : history[piece << 6 | m >> 6 & 63]; };
     const keys = new Map(moves.map(m => [m, score(m)])); return moves.sort((x, y) => keys.get(y) - keys.get(x));
   }
   function quiet(alpha, beta, ply) {
-    nodes++; const stand = judge(); if (stand >= beta || ply > 60) return stand; let best = stand; if (stand > alpha) alpha = stand;
+    nodes++; const stand = judge();
+    // Stryker disable next-line ConditionalExpression,EqualityOperator: only bounds a runaway line, which no game gets near
+    if (stand >= beta || ply > 60) return stand;
+    let best = stand; alpha = Math.max(alpha, stand);
     for (const m of sorted(list(true), 0, ply)) {
       if (stand + 100 * PRICE[b[m >> 6 & 63] & 7] + (m >> 12 ? 900 : 0) + 220 < alpha) continue;             // it couldn't make up for it
       make(m); if (leftHanging()) { takeBack(); continue; }
       const score = -quiet(-beta, -alpha, ply + 1); takeBack();
-      if (score > best) best = score; if (score > alpha) alpha = score; if (alpha >= beta) break;
+      best = Math.max(best, score); alpha = Math.max(alpha, score); if (alpha >= beta) break;
     }
     return best;
   }
-  const before = () => { const now = ply0 + undo.length; for (let i = now - 4; i >= now - half && i >= 0; i -= 2) if (path1[i] === h1 && path2[i] === h2) return true; return false; };
+  const before = () => { const now = ply0 + undo.length; for (let i = now - 4; i >= now - half; i -= 2)
+    // Stryker disable next-line ConditionalExpression,LogicalOperator: two sums guard against a chance match no test can bring about
+    if (path1[i] === h1 && path2[i] === h2) return true;
+    return false; };
   function look(depth, alpha, beta, ply, skipped) {
     if ((++nodes & 1023) === 0 && clock() > deadline) stop = true; if (stop) return 0;
     if (half > 99 || before()) return 0;
-    const checked = inCheck(); if (checked) depth++; if (depth <= 0 || ply > 60) return quiet(alpha, beta, ply);
-    const slot = h1 & SLOTS - 1, known = key1[slot] === h1 && key2[slot] === h2 && kindOf[slot] > 0, guess = known ? moveAt[slot] : 0;
-    if (known && depthAt[slot] >= depth) { const s = scoreAt[slot], kept = s > MATE - 200 ? s - ply : s < 200 - MATE ? s + ply : s, kind = kindOf[slot]; if (kind === 1 || (kind === 2 ? kept >= beta : kept <= alpha)) return kept; }
+    const checked = inCheck(); if (checked) depth++;
+    // Stryker disable next-line EqualityOperator: the bound only stops a runaway line, which no game gets near
+    if (depth <= 0 || ply > 60) return quiet(alpha, beta, ply);
+    const slot = h1 & SLOTS - 1;
+    // Stryker disable next-line ConditionalExpression: two sums guard against a chance match no test can bring about
+    const same = key1[slot] === h1 && key2[slot] === h2;
+    const known = same && kindOf[slot] > 0, guess = known ? moveAt[slot] : 0;
+    if (known && depthAt[slot] >= depth) { const s = scoreAt[slot], kept = mating(s) ? s - Math.sign(s) * ply : s, kind = kindOf[slot]; if (kind === 1 || (kind === 2 ? kept >= beta : kept <= alpha)) return kept; }
     path1[ply0 + undo.length] = h1; path2[ply0 + undo.length] = h2;
     // If even passing is good enough, a real move will be. Not with bare kings and pawns, where having to move can hurt.
     if (!skipped && !checked && depth > 2 && bulk > 3 && beta < MATE - 200 && judge() >= beta) {
@@ -157,11 +177,11 @@ export function chessMind(rules, clock = () => performance.now()) {
       // Later quiet moves get a shorter look first, and a full one if they surprise.
       const less = tried > 3 && depth > 2 && !loud && !checked ? 1 + (tried > 12) : 0; let score = tried > 1 ? -look(depth - 1 - less, -alpha - 1, -alpha, ply + 1) : beta;
       if (score > alpha) score = -look(depth - 1, -beta, -alpha, ply + 1); takeBack(); if (stop) return 0;
-      if (score > best) { best = score; move = m; } if (score > alpha) alpha = score;
+      if (score > best) { best = score; move = m; } alpha = Math.max(alpha, score);
       if (alpha >= beta) { if (!loud) { if (killers[ply * 2] !== m) { killers[ply * 2 + 1] = killers[ply * 2]; killers[ply * 2] = m; } history[piece << 6 | m >> 6 & 63] += depth * depth; } break; }
     }
     if (!tried) return checked ? ply - MATE : 0;
-    key1[slot] = h1; key2[slot] = h2; moveAt[slot] = move; depthAt[slot] = depth; kindOf[slot] = best >= beta ? 2 : best > from ? 1 : 3; scoreAt[slot] = best > MATE - 200 ? best + ply : best < 200 - MATE ? best - ply : best;
+    key1[slot] = h1; key2[slot] = h2; moveAt[slot] = move; depthAt[slot] = depth; kindOf[slot] = best >= beta ? 2 : best > from ? 1 : 3; scoreAt[slot] = mating(best) ? best + Math.sign(best) * ply : best;
     return best;
   }
 
@@ -171,7 +191,10 @@ export function chessMind(rules, clock = () => performance.now()) {
   // past: the positions before p since the game began, for draws by repetition. seed: settles the slips.
   function think(p, { level = 3, past = [], seed = 1, ms = LEVELS[level].ms } = {}) {
     const { depth: far, slip } = LEVELS[level], start = clock(); deadline = start + ms; stop = false; nodes = 0; history.fill(0); killers.fill(0); kindOf.fill(0);
-    const kept = past.slice(-Math.min(p.halfmove, past.length) || past.length); ply0 = 0;
+    ply0 = 0;
+    // No draw by repetition reaches back further than this, and a very long game would overfill the path.
+    // Stryker disable next-line MethodExpression: the same for every game shorter than the path
+    const kept = past.slice(-100);
     for (const q of kept) { load(q); path1[ply0] = h1; path2[ply0++] = h2; }
     load(p); path1[ply0] = h1; path2[ply0] = h2;
     const chance = () => { seed = seed + 0x6d2b79f5 | 0; let t = Math.imul(seed ^ seed >>> 15, seed | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -182,11 +205,11 @@ export function chessMind(rules, clock = () => performance.now()) {
       for (const one of moves) {
         // Below top - slip no slip could make it the choice, so how far below doesn't matter.
         make(one.m); let score = found ? -look(depth - 1, slip - top - 1, slip - top, 1) : HIGH; if (score > top - slip) score = -look(depth - 1, -HIGH, slip - top, 1); takeBack(); if (stop) break;
-        const seems = Math.abs(score) > MATE - 200 ? score : score + one.extra; one.score = score; if (seems > liked) { liked = seems; found = one; }      // nobody slips over a mate
-        if (score > top) top = score;
+        const seems = mating(score) ? score : score + one.extra; one.score = score; if (seems > liked) { liked = seems; found = one; }      // nobody slips over a mate
+        top = Math.max(top, score);
       }
       // A look cut short still counts if it got as far as a move at least as good as the one before.
-      if (found && (!stop || found !== choice)) { choice = found; moves = [found, ...moves.filter(o => o !== found)]; } if (stop) break; reached = depth; if (Math.abs(top) > MATE - 200 && !slip) break;
+      if (found) { choice = found; moves = [found, ...moves.filter(o => o !== found)]; } if (stop) break; reached = depth; if (mating(top) && !slip) break;
     }
     return { move: choice.m, depth: reached, score: choice.score, count: nodes };
   }

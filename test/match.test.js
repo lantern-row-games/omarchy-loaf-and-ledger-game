@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chessMatch } from '../src/match.js';
-import { mv, rules } from '../testlib/helpers.js';
+import { START, mv, rules } from '../testlib/helpers.js';
 
 const match = chessMatch(rules), played = (moves, options) => { const g = match.begin(options); for (const m of moves) match.play(g, m); return g; };
 const FOOL = [mv('f2', 'f3'), mv('e7', 'e5'), mv('g2', 'g4'), mv('d8', 'h4')], from = text => { const g = match.begin({ clock: 300 }); g.p = rules.position(text); g.moves = rules.legal(g.p); return g; };
@@ -40,3 +40,14 @@ test('a saved game comes back as it was, and a damaged one doesn’t', () => {
   const g = played(FOOL.slice(0, 2), { clock: 600, level: 2 }); g.time = [500, 400]; const kept = JSON.parse(JSON.stringify(match.save(g))), back = match.restore(kept); assert.equal(rules.fen(back.p), rules.fen(g.p)); assert.deepEqual([back.time, back.level, back.list], [[500, 400], 2, g.list]);
   assert.ok(match.restore({ list: FOOL.slice(0, 1) })); for (const bad of [null, {}, { list: [] }, { list: [1] }, { ...kept, time: undefined }, { ...kept, time: [500] }, { ...kept, time: [0, 5] }, { ...kept, time: [5, 601] }]) assert.equal(match.restore(bad), null);
 });
+test('a new game has lost nobody and remembers where it was before each move', () => {
+  const g = match.begin(); assert.deepEqual(g.gone, [[], []]); match.play(g, mv('e2', 'e4')); assert.equal(rules.fen(g.past[0]), START); assert.equal(g.past.length, 1);
+});
+test('only a king going two squares castles, and only a pawn takes in passing', () => {
+  const means = (text, m) => match.meaning(rules.position(text), m);
+  for (const [a, b] of [['e1', 'e2'], ['a1', 'a3']]) assert.equal(means('4k3/8/8/8/8/8/8/R3K3 w Q - 0 1', mv(a, b)).castles, null, a + b);
+  const knight = means('4k3/8/8/3pN3/8/8/8/4K3 w - d6 0 1', mv('e5', 'd7')), onto = means('4k3/8/8/2KpN3/8/8/8/8 w - d6 0 1', mv('c5', 'd6'));
+  assert.deepEqual([knight.passing, knight.victim, onto.passing, onto.victim], [false, null, false, null]);
+});
+test('light can win as well', () => { const g = from('6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1'); match.play(g, mv('a1', 'a8')); assert.deepEqual(match.verdict(g), { winner: 0, why: 'mate' }); });
+test('a game saved with all its time still there comes back', () => assert.deepEqual(match.restore({ clock: 300, list: FOOL.slice(0, 1), time: [300, 300] }).time, [300, 300]));
