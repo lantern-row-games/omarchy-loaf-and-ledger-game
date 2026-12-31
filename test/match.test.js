@@ -45,7 +45,7 @@ test('a new game has lost nobody and remembers where it was before each move', (
 });
 test('only a king going two squares castles, and only a pawn takes in passing', () => {
   const means = (text, m) => match.meaning(rules.position(text), m);
-  for (const [a, b] of [['e1', 'e2'], ['a1', 'a3']]) assert.equal(means('4k3/8/8/8/8/8/8/R3K3 w Q - 0 1', mv(a, b)).castles, null, a + b);
+  for (const [a, b] of [['e1', 'e2'], ['a1', 'a3'], ['a1', 'c1']]) assert.equal(means('4k3/8/8/8/8/8/8/R3K3 w Q - 0 1', mv(a, b)).castles, null, a + b);
   const knight = means('4k3/8/8/3pN3/8/8/8/4K3 w - d6 0 1', mv('e5', 'd7')), onto = means('4k3/8/8/2KpN3/8/8/8/8 w - d6 0 1', mv('c5', 'd6'));
   assert.deepEqual([knight.passing, knight.victim, onto.passing, onto.victim], [false, null, false, null]);
 });

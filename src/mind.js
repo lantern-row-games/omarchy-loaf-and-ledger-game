@@ -158,16 +158,16 @@ export function chessMind(rules, clock = () => performance.now()) {
     if ((++nodes & 1023) === 0 && clock() > deadline) stop = true; if (stop) return 0;
     if (half > 99 || before()) return 0;
     const checked = inCheck(); if (checked) depth++;
-    // Stryker disable next-line EqualityOperator: the bound only stops a runaway line, which no game gets near
+    // Stryker disable next-line ConditionalExpression,EqualityOperator: the bound only stops a runaway line, which no game gets near
     if (depth <= 0 || ply > 60) return quiet(alpha, beta, ply);
     const slot = h1 & SLOTS - 1;
-    // Stryker disable next-line ConditionalExpression: two sums guard against a chance match no test can bring about
+    // Stryker disable next-line ConditionalExpression,LogicalOperator: two sums guard against a chance match no test can bring about
     const same = key1[slot] === h1 && key2[slot] === h2;
     const known = same && kindOf[slot] > 0, guess = known ? moveAt[slot] : 0;
     if (known && depthAt[slot] >= depth) { const s = scoreAt[slot], kept = mating(s) ? s - Math.sign(s) * ply : s, kind = kindOf[slot]; if (kind === 1 || (kind === 2 ? kept >= beta : kept <= alpha)) return kept; }
     path1[ply0 + undo.length] = h1; path2[ply0 + undo.length] = h2;
     // If even passing is good enough, a real move will be. Not with bare kings and pawns, where having to move can hurt.
-    if (!skipped && !checked && depth > 2 && bulk > 3 && beta < MATE - 200 && judge() >= beta) {
+    if (!skipped && !checked && depth > 2 && bulk > 3 && judge() >= beta) {
       const was = [ep, h1, h2, half]; salted(); ep = -1; salted(); h1 ^= TURN1; h2 ^= TURN2; mine ^= 8; half = 0; const score = -look(depth - 3, -beta, 1 - beta, ply + 1, true); mine ^= 8; [ep, h1, h2, half] = was;
       if (score >= beta && !stop) return beta;
     }

@@ -10,9 +10,12 @@ for (const [name, [text, counts]] of Object.entries(PERFT)) test(`the quick boar
   const deep = counts.filter(n => n < 500000); assert.deepEqual(deep.map((_, i) => mind.count(at(text), i + 1)), deep);
 });
 test('a move taken back leaves no trace, and the sums kept along the way are those of the position itself', () => {
-  for (const text of [...all, '4k3/8/8/3pN3/8/8/8/4K3 w - d6 0 1', '4k3/8/8/P6p/8/8/8/4K3 w - h6 0 1', '4k3/8/8/7p/p7/8/8/4K3 w - h6 0 1']) for (const m of rules.legal(at(text))) {
+  for (const text of [...all, '4k3/8/8/1NPp4/8/8/8/4K3 w - d6 0 1', '4k3/8/8/P6p/8/8/8/4K3 w - h6 0 1', '4k3/8/8/7p/p7/8/8/4K3 w - h6 0 1']) for (const m of rules.legal(at(text))) {
     const p = at(text); mind.load(p); const before = mind.state(); mind.make(m); const made = mind.state(); mind.takeBack(); assert.deepEqual(mind.state(), before); mind.load(rules.after(p, m)); assert.deepEqual(made, mind.state(), `${text} ${rules.san(p, m)}`);
   }
+});
+test('a passed square counts only with a pawn beside it, not one across the edge of the board', () => {
+  for (const [text, ep] of [['4k3/8/P7/7p/8/8/8/4K3 w - h6 0 1', -1], ['4k3/8/8/6Pp/8/8/8/4K3 w - h6 0 1', 47]]) { mind.load(at(text)); assert.equal(mind.state()[68], ep, text); }
 });
 test('a position is worth as much to one side as its reflection is to the other', () => {
   for (const text of [...all, '8/5k2/8/8/2P5/8/8/R3K3 w - - 0 1', '4k3/8/8/8/8/8/8/R3K2R b - - 0 1', '4k3/8/3b4/8/8/8/5B2/4K3 w - - 0 1', '6k1/8/8/3P4/8/3P4/6PP/5RKR w - - 0 1', '3r2k1/3p4/8/8/8/8/8/R3K1B1 w - - 0 1']) assert.equal(mind.judge(at(text)), mind.judge(flip(text)), text);
@@ -83,6 +86,19 @@ test('a position met before counts as a draw, however far back the last capture 
 test('a look to a set depth gives the recorded worth, fresh each time', () => {
   const texts = [...SEARCHED.map(([text]) => text), '6k1/8/8/8/8/8/1Q6/K7 w - - 99 80', '6k1/8/8/8/8/8/1Q6/K7 w - - 98 80'];
   assert.equal(sum(texts.flatMap(text => [1, 2, 4].map(depth => mind.look(at(text), depth)))), 1817081031);
+});
+test('pawns a step from the last row, a saving run of checks, and passing only once running', () => {
+  const W = '4k3/8/7P/8/8/p7/8/4K3 w - - 0 1', B = '4k3/8/7P/8/8/p7/8/4K3 b - - 0 1';
+  assert.equal(mind.count(at(W), 3), rules.perft(at(W), 3)); assert.equal(mind.count(at(B), 3), rules.perft(at(B), 3));
+  assert.equal(sum([W, B].flatMap(text => [1, 2, 4].map(depth => mind.look(at(text), depth)))), 257322221);
+  assert.equal(mind.look(at('4k3/8/7P/8/8/p7/8/4K3 w - - 0 1'), 1), 55);
+  assert.equal(found('4k3/8/7P/8/8/p7/8/4K3 w - - 0 1', { ms: 30 }), 'h7 942 8 18358');
+  assert.equal(sum([6, 7].map(depth => mind.look(at('6k1/5p1p/6p1/4Q3/8/8/rr5P/7K w - - 0 1'), depth))), 1493363125);
+  assert.equal(found('3r2k1/pp3ppp/2n5/8/8/2N5/PP3PPP/3R2K1 w - - 0 1', { ms: 30 }), 'Rxd8+ 18 7 32501');
+});
+test('a look starts with nothing left over from the one before', () => {
+  mind.look(at('rnbqkbnr/1ppppp1p/p7/6p1/7P/N7/PPPPPPP1/R1BQKBNR w KQkq - 0 3'), 5);
+  assert.equal(mind.look(at('rnbqkbnr/1ppppp1p/p7/6p1/6PP/N7/PPPPPP2/R1BQKBNR b KQkq g3 0 3'), 5), -17);
 });
 test('with two moves it still thinks', () => assert.equal(found('k7/8/8/8/8/8/8/K6r w - - 0 1', { level: 2 }), 'Kb2 -571 4 548'));
 test('the book knows openings, all of them legal, and stops when the game leaves it', () => {

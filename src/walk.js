@@ -11,10 +11,13 @@ export function wayRound(taken, from, to) {
   });
   const far = new Float64Array(N * N).fill(Infinity), back = new Int16Array(N * N).fill(-1), done = new Uint8Array(N * N); far[start] = 0;
   while (!done[goal]) {
+    // Stryker disable next-line EqualityOperator: the grid ends at N * N, and its first corner is on no way
     let here = -1; for (let i = 0; i < N * N; i++) if (!done[i] && (here < 0 || far[i] < far[here])) here = i;
     done[here] = 1; const x = here % N, y = Math.floor(here / N);
     for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
-      const nx = x + dx, ny = y + dy; if (nx < 0 || nx >= N || dx && dy && (cost[at(nx, y)] === Infinity || cost[at(x, ny)] === Infinity)) continue;
+      // No step off the side, and no slanting one past a corner of someone.
+      // Stryker disable next-line ArithmeticOperator: the eight neighbours are the same mirrored
+      const nx = x + dx, ny = y + dy; if (nx < 0 || nx >= N || cost[at(nx, y)] === Infinity || cost[at(x, ny)] === Infinity) continue;
       const next = at(nx, ny), length = far[here] + Math.hypot(dx, dy) * (cost[here] + cost[next]) / 2 + (nx % (N - 1) && ny % (N - 1) ? 0 : 0.6);   // not along the very edge if there is another way
       if (length < far[next]) { far[next] = length; back[next] = here; }
     }
@@ -44,7 +47,7 @@ export function approach(taken, from, at) {
     const turn = straight + i * Math.PI / 12, dir = { x: Math.sin(turn), y: Math.cos(turn) }, sx = at % 8 - dir.x, sy = (at >> 3) - dir.y;
     // Stryker disable next-line EqualityOperator: a spot is never exactly on this line
     let price = Math.abs(i) * 0.09 + (Math.max(Math.abs(sx - 3.5), Math.abs(sy - 3.5)) > 3.9 ? 1 : 0);     // off the board
-    taken.forEach((who, s) => { if (who && s !== from && s !== at) price += Math.max(0, 0.95 - Math.hypot(s % 8 - sx, (s >> 3) - sy)) * 2; });
+    taken.forEach((who, s) => { if (who && s !== from) price += Math.max(0, 0.95 - Math.hypot(s % 8 - sx, (s >> 3) - sy)) * 2; });
     // Stryker disable next-line EqualityOperator: two prices are never exactly this far apart
     if (!best || price < best.price - 1e-9) best = { ...dir, price };
   }

@@ -31,5 +31,6 @@ test('shivering and walking, to the number', () => {
 test('halfway between two bodies, and a thing on its way', () => {
   const a = { ...REST, ...PLACE, x: 1, ra: 30 }, b = { ...REST, ...PLACE, x: 3, ra: 50, show: 0 }, m = mixed(a, b, 0.25); assert.deepEqual([m.x, m.ra, m.yaw, m.show], [1.5, 35, 0, 0]);
   const line = thingLine([[1, {}], [3, { x: 2, arc: 2, ease: 'line' }]]);
+  assert.equal(thingAt(thingLine([[0, { show: 1 }], [4, { x: 16 }]]), 1).x, 2.5);
   assert.deepEqual(thingAt(line, 2), { x: 1, y: 2, z: 0, yaw: 0, lean: 0, roll: 0, size: 1, wide: 1, tall: 1, show: 0 });
 });
