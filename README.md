@@ -18,7 +18,7 @@ The [story](docs/STORY.md) and the [walkthrough](docs/WALKTHROUGH.md) give every
 ## Install
 
 ```bash
-omarchy games vibes install https://github.com/JoaoGFarias/omarchy-loaf-and-ledger-game.git
+omarchy games vibes install https://github.com/lantern-row-games/omarchy-loaf-and-ledger-game.git
 ```
 
 It then appears in Game Vibes as **Loaf and Ledger**. To remove it: `omarchy games vibes remove loaf-and-ledger`.
