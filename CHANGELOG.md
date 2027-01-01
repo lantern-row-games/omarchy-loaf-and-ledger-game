@@ -4,4 +4,6 @@ Numbers are MAJOR.MINOR.PATCH. MAJOR: something saved or shared from before no l
 
 ## Next
 
+## 1.0.0 (2027-01-02)
+
 - The first numbered version.
