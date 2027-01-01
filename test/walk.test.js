@@ -1,5 +1,4 @@
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
+import { test, assert } from '../testlib/soft.js';
 import { along, approach, lengthOf, wayRound, wayTo } from '../src/walk.js';
 import { dice, rules, sq, sum } from '../testlib/helpers.js';
 

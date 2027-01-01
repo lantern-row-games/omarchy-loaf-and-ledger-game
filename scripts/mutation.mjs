@@ -64,6 +64,7 @@ const run = (cwd, tests, limit) =>
     const child = spawn(process.execPath, ['--max-old-space-size=1500', '--test', '--test-isolation=none', ...tests], {
       cwd,
       stdio: 'ignore',
+      env: { ...process.env, SOFT: process.env.SOFT ?? 'off' }, // one failure is enough to know
       detached: true,
     });
     running.add(child);

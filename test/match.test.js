@@ -1,5 +1,4 @@
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
+import { test, assert } from '../testlib/soft.js';
 import { chessMatch } from '../src/match.js';
 import { START, mv, rules } from '../testlib/helpers.js';
 

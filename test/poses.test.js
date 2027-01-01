@@ -1,5 +1,4 @@
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
+import { test, assert } from '../testlib/soft.js';
 import { PLACE, POSES, REST } from '../src/pose-tables.js';
 import { bodyAt, mixed, stride, thingAt, thingLine, timeline } from '../src/poses.js';
 
