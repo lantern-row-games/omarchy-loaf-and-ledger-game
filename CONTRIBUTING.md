@@ -40,6 +40,10 @@ To play your copy, put [three.min.js](https://lantern-row-games.github.io/three.
 
 GitHub runs the tests, coverage, browser checks and mutation tests on every pull request, so it's fine if you can't run the slow ones yourself.
 
+## Versions
+
+What a player notices goes under "Next" in `CHANGELOG.md`, in the same change. A maintainer then runs `npm run release -- minor` (or `major`, or `patch`), which tests everything, raises the number in `package.json`, and makes the tag. Game Vibes always installs the newest state of `main`.
+
 ## What a change must keep
 
 - **Playable by everyone:** by keyboard alone and with a gamepad. Nothing important is told only by colour or only by sound.

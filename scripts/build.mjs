@@ -7,7 +7,8 @@
 import fs from 'node:fs';
 
 const root = new URL('../', import.meta.url);
-const read = name => fs.readFileSync(new URL(name, root), 'utf8');
+const { version } = JSON.parse(fs.readFileSync(new URL('package.json', root), 'utf8'));
+const read = name => fs.readFileSync(new URL(name, root), 'utf8').replace("'@version'", `'${version}'`);
 const page = read('src/page.html').replace(/^\/\/ @include (\S+)\n/gm, (_, name) =>
   read(`src/${name}`)
     .replace(/^import [^;]*;\n/gm, '')

@@ -71,7 +71,7 @@ const put_ = (id, text) => {
   document.head.append(style);
   document.body.insertAdjacentHTML(
     'beforeend',
-    '<div id="live" class="away" aria-live="polite" aria-atomic="true"></div><div id="alert" class="away" aria-live="assertive" aria-atomic="true"></div><div id="mirror" class="away" role="group"></div><div id="options" class="screen"><div><h1 data-say="options"></h1><div id="settings"></div><p id="log-says" class="dim" data-say="logSays" hidden></p><textarea id="log" readonly hidden></textarea><p class="dim" data-say="back"></p></div></div>',
+    '<div id="live" class="away" aria-live="polite" aria-atomic="true"></div><div id="alert" class="away" aria-live="assertive" aria-atomic="true"></div><div id="mirror" class="away" role="group"></div><div id="options" class="screen"><div><h1 data-say="options"></h1><div id="settings"></div><p id="version" class="dim"></p><p id="log-says" class="dim" data-say="logSays" hidden></p><textarea id="log" readonly hidden></textarea><p class="dim" data-say="back"></p></div></div>',
   );
 }
 
@@ -89,6 +89,7 @@ for (const id of SCREENS) {
 
 $('over').firstElementChild.setAttribute('aria-describedby', 'over-detail');
 $('log').setAttribute('aria-label', say('optLog'));
+$('version').textContent = `v${VERSION}`;
 renderer.domElement.setAttribute('aria-hidden', 'true');
 if (WEB) for (const el of document.querySelectorAll('[data-say="leave"]')) el.dataset.say = 'leaveWeb';
 for (const el of document.querySelectorAll('[data-say]')) fill(el, el.dataset.say);
@@ -479,11 +480,14 @@ addEventListener(
 
 // When something breaks the player is told, once, and the game goes on if it can.
 const _before = saved.get('log', []);
+const _savedBy = saved.get('version', null); // which version wrote what is saved
+if (_savedBy !== VERSION) log('info', 'version', { from: _savedBy, to: VERSION });
+if (!FIXED_SEED) saved.set('version', VERSION);
 const _faults = new Set();
 function _report() {
   const gl = renderer.getContext();
   return [
-    `${NAME}, ${LANG}, ${PALETTE.mode}, ${gl.getParameter(gl.RENDERER)}, ${innerWidth}×${innerHeight} at ${renderer.getPixelRatio().toFixed(2)}`,
+    `${NAME} ${VERSION}, ${LANG}, ${PALETTE.mode}, ${gl.getParameter(gl.RENDERER)}, ${innerWidth}×${innerHeight} at ${renderer.getPixelRatio().toFixed(2)}`,
     '--- last time',
     ..._before,
     '--- now',

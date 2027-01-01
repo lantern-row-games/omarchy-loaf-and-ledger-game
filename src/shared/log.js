@@ -1,3 +1,5 @@
+const VERSION = '@version'; // the build puts the one from package.json here
+
 // ---- What happened -------------------------------------------------------------------------------
 // Kept in memory, with the last part saved for the next start, so a bug report has something to go on. Nothing
 // is sent anywhere: the player can read it, and save it as a file, from the options.

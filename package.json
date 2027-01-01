@@ -6,6 +6,7 @@
   "license": "MIT",
   "scripts": {
     "build": "node scripts/build.mjs",
+    "release": "node scripts/release.mjs",
     "test": "node scripts/build.mjs --check && node --test",
     "coverage": "node --test --experimental-test-coverage --test-coverage-include=src/rules.js --test-coverage-include=src/mind.js --test-coverage-include=src/match.js --test-coverage-include=src/walk.js --test-coverage-include=src/poses.js --test-coverage-include=src/pose-tables.js --test-coverage-include=src/scenes.js --test-coverage-include=src/shared/kit.js --test-coverage-include=src/shared/binds.js --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100",
     "levels": "node scripts/levels.mjs",

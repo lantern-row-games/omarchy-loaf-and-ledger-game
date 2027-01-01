@@ -3,6 +3,7 @@ name: Tests
 
 on:
   push:
+    branches: ['**'] # tags have checks of their own, in version.yml
   pull_request:
   workflow_dispatch:
 
