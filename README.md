@@ -71,4 +71,6 @@ It makes no network requests. Built with Claude Code.
 
 The rules of chess in `src/rules.js` come from Checkmate, the chess game that is part of Omarchy: Copyright (c) David Heinemeier Hansson, MIT licence.
 
+Help is welcome, also without writing code: see [CONTRIBUTING.md](CONTRIBUTING.md).
+
 Licensed under the [MIT licence](LICENSE). The rules of chess, and the frame around the game (menus, input, loop), which grew out of Omarchy's game template, are also under the MIT licence, with their own notice in `LICENSE-omarchy`.
