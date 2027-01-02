@@ -12,9 +12,13 @@
     "date": "2027-01-02"
   },
   "src/match.js": {
+    "changes": 201,
+    "failed": 201,
+    "endless": 0,
     "unnoticed": 0,
-    "github": "a885fa7",
-    "fingerprint": "3fc5f3618e9b",
+    "limits": 0,
+    "ignored": 0,
+    "fingerprint": "c6f5ef0ea319",
     "date": "2027-01-02"
   },
   "src/walk.js": {
