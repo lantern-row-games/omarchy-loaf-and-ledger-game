@@ -328,7 +328,14 @@ function walk(actor, way, { gait = 0.9, before } = {}) {
   return time;
 }
 
-const tread = a => (a.kind === 4 ? noise(0.07, 0.16, 260) : a.kind === 2 ? noise(0.03, 0.12, 1500) : noise(0.03, 0.06, 700));
+// Rooks and knights have heavier steps. The Loaf pads softly, as dough does; the Ledger walks on hard heels.
+const TREADS = { 4: [0.07, 0.16, 260], 2: [0.03, 0.12, 1500] };
+function tread(a) {
+  const [seconds, volume, tone] = TREADS[a.kind] ?? [0.03, 0.06, 700];
+  if (!a.side) return noise(seconds * 1.7, volume * 1.2, tone * 0.5);
+  noise(seconds * 0.6, volume * 0.8, tone * 2);
+  knockOn('wood', { volume: volume * 0.22, pitch: a.kind === 4 ? 1.1 : 1.9 });
+}
 function turnHome(a, seconds = 0.22) {
   let from;
   step(seconds, k => {
@@ -587,7 +594,7 @@ const CUES = {
     noise(0.16, 0.45, 1200);
     sound(300, 0.14, 'sine', 70, 0.25);
   },
-  squeak: () => sound(900, 0.12, 'sine', 1500, 0.1),
+  squeak: () => sound(900, 0.12, 'sine', 1500, 0.1, 'voices'),
   swish: () => noise(0.18, 0.16, 2600),
   creak: () => sound(210, 0.3, 'sawtooth', 150, 0.05),
   whistle: () => sound(1500, 0.6, 'sine', 320, 0.1),
@@ -610,15 +617,15 @@ const CUES = {
     for (let i = 0; i < 4; i++) setTimeout(() => noise(0.02, 0.2, 3600), i * 45);
   },
   laugh: () => {
-    for (let i = 0; i < 4; i++) setTimeout(() => sound(230 - i * 14, 0.1, 'sawtooth', 170 - i * 12, 0.06), i * 130);
+    for (let i = 0; i < 4; i++) setTimeout(() => sound(230 - i * 14, 0.1, 'sawtooth', 170 - i * 12, 0.06, 'voices'), i * 130);
   },
   mumble: () => {
     for (let i = 0; i < 5; i++)
-      setTimeout(() => sound(150 + Math.random() * 90, 0.08, 'sawtooth', 130 + Math.random() * 90, 0.045), i * 85);
+      setTimeout(() => sound(150 + Math.random() * 90, 0.08, 'sawtooth', 130 + Math.random() * 90, 0.045, 'voices'), i * 85);
   },
   neigh: () => {
-    sound(900, 0.45, 'sawtooth', 420, 0.05);
-    setTimeout(() => sound(700, 0.25, 'sawtooth', 380, 0.04), 180);
+    sound(900, 0.45, 'sawtooth', 420, 0.05, 'voices');
+    setTimeout(() => sound(700, 0.25, 'sawtooth', 380, 0.04, 'voices'), 180);
   },
   gallop: () => {
     for (const t of [0, 90, 180]) setTimeout(() => noise(0.04, 0.26, 900), t);
@@ -627,8 +634,8 @@ const CUES = {
     noise(0.1, 0.35, 1700);
     setTimeout(() => noise(0.08, 0.3, 1300), 80);
   },
-  burp: () => sound(130, 0.35, 'sawtooth', 70, 0.12),
-  gulp: () => sound(420, 0.2, 'sine', 110, 0.25),
+  burp: () => sound(130, 0.35, 'sawtooth', 70, 0.12, 'voices'),
+  gulp: () => sound(420, 0.2, 'sine', 110, 0.25, 'voices'),
   clang: () => {
     for (const f of [620, 930, 1480]) sound(f, 0.5, 'triangle', f * 0.99, 0.09);
     noise(0.05, 0.3, 4000);
@@ -645,15 +652,15 @@ const CUES = {
     noise(0.07, 0.16, 5000);
   },
   sneeze: () => {
-    noise(0.3, 0.45, 2400);
-    sound(500, 0.25, 'sawtooth', 160, 0.07);
+    noise(0.3, 0.45, 2400, 'voices');
+    sound(500, 0.25, 'sawtooth', 160, 0.07, 'voices');
   },
   snore: () => {
-    sound(70, 0.6, 'sawtooth', 95, 0.07);
+    sound(70, 0.6, 'sawtooth', 95, 0.07, 'voices');
   },
   slurp: () => {
-    sound(300, 0.4, 'sine', 1200, 0.15);
-    noise(0.3, 0.1, 3000);
+    sound(300, 0.4, 'sine', 1200, 0.15, 'voices');
+    noise(0.3, 0.1, 3000, 'voices');
   },
   trumpet: () => {
     for (const f of [392, 494, 588]) sound(f, 0.7, 'sawtooth', f, 0.05);
@@ -667,8 +674,8 @@ const CUES = {
     sound(2400, 0.05, 'square', 600, 0.06);
   },
   kiss: () => {
-    sound(700, 0.09, 'sine', 1300, 0.2);
-    setTimeout(() => noise(0.03, 0.2, 3500), 80);
+    sound(700, 0.09, 'sine', 1300, 0.2, 'voices');
+    setTimeout(() => noise(0.03, 0.2, 3500, 'voices'), 80);
   },
   slap: () => noise(0.06, 0.6, 2200),
   waltz: () => {
@@ -680,6 +687,36 @@ const CUES = {
       }, t);
   },
 };
+
+// The shop: its bell for check, the oven's door and the stamp for a promotion, and the stamp that finds no paper in a draw.
+const SHOP_BELL = {
+  hit: [0.2, 1500, 9000],
+  rings: [
+    [2350, 0.5, 7],
+    [3180, 0.35, 9],
+    [4720, 0.2, 14],
+  ],
+  thump: [300, 250, 0, 60],
+};
+Object.assign(CUES, {
+  shopBell: () => [0, 0.14].forEach(wait => knockOn(SHOP_BELL, { volume: wait ? 0.07 : 0.1, pitch: wait ? 1.06 : 1, wait })),
+  oven: () => {
+    noise(0.12, 0.12, 900);
+    knockOn('brass', { volume: 0.2, pitch: 0.3 });
+    knockOn('knuckle', { volume: 0.3, pitch: 0.7, wait: 0.16 });
+    knockOn(SHOP_BELL, { volume: 0.09, pitch: 1.5, wait: 0.34 });
+  },
+  stamp: () => {
+    knockOn('wood', { volume: 0.12, pitch: 1.4 });
+    knockOn('knuckle', { volume: 0.27, pitch: 0.8, wait: 0.2 });
+    knockOn('cloth', { volume: 0.24, wait: 0.2 });
+    knockOn('wood', { volume: 0.09, pitch: 1.4, wait: 0.42 });
+  },
+  onNothing: () => {
+    knockOn('wood', { volume: 0.28, pitch: 0.45 });
+    knockOn('brass', { volume: 0.05, pitch: 1.6, wait: 0.12 });
+  },
+});
 
 const cue = name => CUES[name]();
 
@@ -738,8 +775,7 @@ function promoting(actor, kind, square) {
     () => {
       if (!rushing) {
         puff(actor.at.x, 0.6, actor.at.z, 50, actor.side);
-        cue('zap');
-        cue('ding');
+        cue(actor.side ? 'stamp' : 'oven');
       }
       leave(actor);
       after = enter(kind, actor.side, square);

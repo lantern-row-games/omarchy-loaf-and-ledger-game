@@ -1,5 +1,5 @@
 import { test, assert } from '../testlib/soft.js';
-import { chessMatch } from '../src/match.js';
+import { chessMatch, lastSeconds, loafShare } from '../src/match.js';
 import { START, mv, rules } from '../testlib/helpers.js';
 
 const match = chessMatch(rules);
@@ -166,3 +166,23 @@ test('light can win as well', () => {
 
 test('a game saved with all its time still there comes back', () =>
   assert.deepEqual(match.restore({ clock: 300, list: FOOL.slice(0, 1), time: [300, 300] }).time, [300, 300]));
+
+test('the surroundings lean to the side that has more left', () => {
+  const board = pieces => [...pieces, ...Array(64 - pieces.length).fill(0)];
+  assert.equal(loafShare(rules.initial().b), 0.5);
+  assert.equal(loafShare(board([8 | 2, 1])), 0.5 + 2 / 16);
+  assert.equal(loafShare(board([8 | 3, 4])), 0.5 - 2 / 16);
+  assert.equal(loafShare(board([8 | 6, 6])), 0.5);
+  assert.equal(loafShare(board([8 | 5, 8 | 5])), 0.85);
+  assert.equal(loafShare(board([5, 5])), 0.15);
+});
+
+test('the last ten seconds of a clock tick, each of them once', () => {
+  assert.equal(lastSeconds(11.01, 10.99), false);
+  assert.equal(lastSeconds(10.01, 10), true);
+  assert.equal(lastSeconds(10, 9.99), false);
+  assert.equal(lastSeconds(9.01, 9), true);
+  assert.equal(lastSeconds(1.01, 1), true);
+  assert.equal(lastSeconds(0.5, 0), false);
+  assert.equal(lastSeconds(0, 0), false);
+});

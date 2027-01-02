@@ -280,8 +280,7 @@ function finish(result, title, detail) {
     if (!FIXED_SEED) saved.set('tally', tally);
   }
   endRound(result >= 0, { title, detail });
-  if (result > 0) [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => sound(f, 0.3, 'triangle', f, 0.13), i * 110));
-  else sound(330, 0.5, 'triangle', 220, 0.14);
+  endSound(result);
 }
 
 let heraldTimer = 0;

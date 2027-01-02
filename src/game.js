@@ -170,7 +170,7 @@ function commit(m) {
     keep();
     if (inCheck()) {
       herald(say('check'), 1.2);
-      sound(660, 0.16, 'triangle', 880, 0.16);
+      cue('shopBell');
     }
   });
 }
@@ -366,11 +366,13 @@ function update(dt) {
   }
   hear();
   if (scenes.length) return;
+  const left = game.time[sideNow()];
   if (match.pass(game, dt)) {
     hush();
     over();
     return;
   }
+  if (game.clock && lastSeconds(left, game.time[sideNow()])) tock(game.time[sideNow()]);
   if (!mine()) {
     if (!waiting && !answer)
       think({ level: game.level, book: game.level > 0 }, r => commit(game.moves.includes(r.move) ? r.move : game.moves[0]));
@@ -411,6 +413,20 @@ const clockText = side => {
   const t = Math.ceil(game.time[side]);
   return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
 };
+
+// ---- Sound: a bakery and an office -------------------------------------------------------------
+const SOUND_KINDS = { effects: 5, surroundings: 5, voices: 5, music: 5 };
+const SOUND_SAMPLES = { voices: () => cue('mumble') };
+// The clock ticks through its last ten seconds, high and low in turn.
+const tock = left => knockOn('wood', { volume: 0.13, pitch: Math.ceil(left) % 2 ? 2.7 : 2.2 });
+
+// A win has a deep shop bell under its notes, a loss a deeper one. In a draw the stamp comes down on nothing.
+function endSound(result) {
+  if (!result) return cue('onNothing');
+  knockOn(SHOP_BELL, { volume: 0.06, pitch: result > 0 ? 0.62 : 0.4 });
+  if (result > 0) [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => sound(f, 0.3, 'triangle', f, 0.13), i * 110));
+  else sound(330, 0.5, 'triangle', 220, 0.14);
+}
 
 let heard = ''; // Marks on the squares: the last move, where the chosen piece may go, check, the cursor and the hint.
 function layMarks(idle) {

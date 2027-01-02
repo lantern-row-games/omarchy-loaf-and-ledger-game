@@ -1,6 +1,16 @@
 // A game from first move to last: what was played, taking back, the clock, saving, and how it ends.
 // Sides: 0 the Loaf (light), 1 the Ledger (dark). Times are in seconds.
 export const CLOCKS = [0, 300, 600, 1800];
+// What pawn, knight, bishop, rook and queen are worth, by their number.
+const WORTH = [0, 1, 3, 3, 5, 9, 0];
+// How much of the surroundings is the Loaf's, from who has more left on the board: 0.5 when even, never all of it.
+export function loafShare(board) {
+  let lead = 0;
+  for (const v of board) lead += (v & 8 ? 1 : -1) * WORTH[v & 7];
+  return Math.min(0.85, Math.max(0.15, 0.5 + lead / 16));
+}
+// True when a clock has just begun one of its last ten seconds.
+export const lastSeconds = (before, after) => after > 0 && after <= 10 && Math.ceil(after) < Math.ceil(before);
 export function chessMatch(rules) {
   const { PAWN, KING, from, to } = rules;
   function begin({ two = 0, level = 1, me = 0, clock = 0 } = {}) {

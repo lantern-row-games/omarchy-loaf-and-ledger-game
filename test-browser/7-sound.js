@@ -93,7 +93,7 @@ async () => {
   out.kinds =
     rows()
       .map(r => r.dataset.kind)
-      .join() === 'all,effects,surroundings,music';
+      .join() === 'all,effects,surroundings,voices,music';
   out.named = rows().every(r => r.getAttribute('role') === 'group' && r.getAttribute('aria-label').includes(r.firstChild.textContent));
   out.allFull = rows().every(r => lit(r).length === 1 && r.lastChild.textContent === lit(r)[0]);
   const box = document.querySelector('#options > div');
@@ -103,7 +103,7 @@ async () => {
   );
   out.oneLine = oneLine;
   // With the keys: down goes to the next row, right to the next step; the one in focus can be seen.
-  const [all, effects, places, music] = rows();
+  const [all, effects, places, voices, music] = rows();
   all.lastChild.focus();
   key('ArrowDown');
   out.down = document.activeElement === effects.lastChild;
@@ -127,6 +127,7 @@ async () => {
   if (offNow) errs.push(`off, but the sample reaches ${offNow}`);
   out.musicPlays = (await changed(music.children[4])) > 0.001;
   out.placePlays = (await changed(places.lastChild, 2)) > 0.0005;
+  out.voicePlays = (await changed(voices.lastChild)) > 0.005;
   // The key for the sound: the row follows it, and what is saved is what earlier versions saved.
   const sound = all.previousSibling;
   key('m', 'KeyM');
@@ -163,7 +164,7 @@ async () => {
   out.stays =
     rows()
       .map(r => [...r.querySelectorAll('button')].findIndex(b => b.classList.contains('on')))
-      .join() === '2,0,4,3';
+      .join() === '2,0,4,5,3';
   key('Escape');
   await until(() => T.state === 'title');
   localStorage.removeItem(`omarchy-game:${T.name}:volumes`);
