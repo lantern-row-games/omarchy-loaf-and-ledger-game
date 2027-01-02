@@ -16,6 +16,12 @@ async () => {
     }
     return !!f();
   };
+  // The page with the result comes after the last moment on the board.
+  const page = () =>
+    until(() => {
+      if (T.state === 'ending') T.skip();
+      return ['won', 'over'].includes(T.state);
+    });
   const sq = n => 'abcdefgh'.indexOf(n[0]) + 8 * (n[1] - 1);
   const play = (a, b) => {
     T.press(sq(a));
@@ -48,6 +54,11 @@ async () => {
   out.asks = T.state === 'paused' && $('yield').textContent !== asked;
   key('g', 'KeyG');
   await wait(200);
+  // The king who gives up falls, on the board and with no box over it; then, by itself, the page.
+  const king = [...T.actors.values()].find(a => a.kind === 6 && a.side === T.g.me);
+  out.moment = T.state === 'ending' && !document.querySelector('.screen.show') && T.moment > 1;
+  await until(() => T.state !== 'ending');
+  out.fell = Math.abs(king.at.roll) > 60;
   out.resigned = T.state === 'over' && $('over-detail').textContent.length > 5;
   T.opt.two = 1;
   key('n', 'KeyN');
@@ -93,6 +104,7 @@ async () => {
         agree(`${a} takes ${v}`);
         if (T.g.gone[1 - side][0] !== v) errs.push('nobody was taken');
         if (T.state !== 'playing') {
+          await page();
           key('n', 'KeyN');
           await until(() => T.state === 'playing');
         }
@@ -128,6 +140,18 @@ async () => {
   $('promote').children[3].click();
   await until(idle);
   out.clicked = T.actors.get(sq('a8')).kind === 2;
+  // With pictures, as a player sees it: no fight before the camera has come, and nobody left standing in front of it.
+  T.set('r1bqk2r/pppp1ppp/2n2n2/4p3/1bBNP3/3P4/PPP2PPP/RNBQ1RK1 b kq - 0 5');
+  play('c6', 'd4');
+  let early = false;
+  for (let i = 0; i < 400 && !T.fight; i++) {
+    T.tick(2);
+    await new Promise(requestAnimationFrame);
+  }
+  if (T.fight) early = T.view().t < 1;
+  out.cameraFirst = !!T.fight && !early && !!T.view().to;
+  await until(idle);
+  out.cameraBack = !T.view().to && [...T.actors.values()].every(a => !a.duck);
   T.opt.fights = 2;
   T.set('4k3/8/8/3q4/4P3/8/8/4K3 w - - 0 1');
   play('e4', 'd5');
@@ -144,6 +168,8 @@ async () => {
     T.set(fen);
     play(a, b);
     await until(() => T.state !== 'playing');
+    out.seen = (out.seen ?? true) && T.state === 'ending';
+    await page();
     const said = `${$('over-title').textContent}: ${$('over-detail').textContent}`;
     key('n', 'KeyN');
     await until(() => T.state === 'playing');
@@ -159,6 +185,14 @@ async () => {
   await wait(450);
   key('g', 'KeyG');
   await wait(150);
+  // A main key goes on to the page, once the moment has been there for a little while.
+  key('Enter');
+  await wait(60);
+  out.notAtOnce = T.state === 'ending';
+  await wait(700);
+  key('Enter');
+  await wait(100);
+  out.skipped = ['won', 'over'].includes(T.state);
   key('n', 'KeyN');
   await until(() => T.state === 'playing');
   await wait(60);
@@ -171,6 +205,7 @@ async () => {
   await until(() => T.state === 'playing');
   T.g.time[0] = 0.05;
   await until(() => T.state !== 'playing');
+  await page();
   out.flag = /LEDGER/.test($('over-title').textContent);
   T.opt.clock = 0;
   // Whole games by chance, to the end, with the stage held against the rules after every move.
@@ -199,6 +234,7 @@ async () => {
       if (n % 25 === 0) await wait(0);
     }
     if (T.state !== 'playing') ends++;
+    await page();
   }
   out.ends = ends;
   T.opt.two = 0;

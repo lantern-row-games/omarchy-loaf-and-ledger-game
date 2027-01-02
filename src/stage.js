@@ -14,7 +14,8 @@ let marks;
 let labels = [];
 let stageTime = 0;
 let fight = null;
-let view = { k: 0, to: null };
+let view = { t: 1, from: null, to: null }; // to: where the camera goes, null for its usual place; t: how far it has come
+let beaten = []; // the squares along which the king is held, once it is mate
 
 function buildStage() {
   buildTable(9.4);
@@ -108,6 +109,7 @@ function buildStage() {
     takes: Array.from({ length: 16 }, () => flat(take, vivid(PALETTE.red), 0.012, 1)),
     chosen: flat(square, PALETTE.accent, 0.006, 0.5),
     check: flat(square, PALETTE.red, 0.005, 0.62),
+    line: Array.from({ length: 24 }, () => flat(square, PALETTE.red, 0.007, 0.5)),
     hint: [0, 1].map(() => flat(ring, vivid(PALETTE.magenta), 0.014, 1)),
     cursor: flat(ring, vivid(PALETTE.accent), 0.016, 1),
   };
@@ -280,7 +282,8 @@ function layout() {
   actors.clear();
   benched = [];
   endFight();
-  view.k = 0;
+  beaten = [];
+  view = { t: 1, from: null, to: null };
   board.rotation.y = flipped() ? Math.PI : 0;
   game.p.b.forEach((v, s) => {
     if (v) enter(v & 7, v >> 3 ? 0 : 1, s);
@@ -337,15 +340,45 @@ function turnHome(a, seconds = 0.22) {
 // ---- Fighting. A scene has its own place, turned so that the attacker comes from its -z.
 let rushing = false;
 function endFight() {
+  for (const a of [...actors.values(), ...benched]) {
+    a.aside = [0, 0];
+    a.duck = 0;
+  }
   if (!fight) return;
   for (const t of fight.props) t.removeFromParent();
   fight = null;
   $('caption').className = '';
   $('skip').hidden = true;
-  for (const a of actors.values()) {
-    a.aside = [0, 0];
-    a.duck = 0;
+}
+
+const headingOf = dir => 180 - Math.atan2(dir.x, dir.y) / RAD;
+
+// Before a fight: the others make room, the camera goes where it will see both wherever the scene takes them, and the fight
+// waits until it is there. The attacker may walk up meanwhile.
+function setTheScene(actor, victim, at, dir, how) {
+  const heading = headingOf(dir);
+  const sin = Math.sin(heading * RAD);
+  const cos = Math.cos(heading * RAD);
+  const x = X(at);
+  const z = Z(at);
+  const scene_ = sceneFor(actor.kind, victim.kind);
+  const spots = [];
+  for (let t = startOf(scene_, how === 'short'); t < scene_.end; t += 0.3) {
+    const now = sceneAt(scene_, t, actor.side, true);
+    for (const b of [now.a, now.v])
+      if (b.show && b.size > 0.3 && Math.hypot(b.x, b.z) < 3) spots.push([x + b.x * cos + b.z * sin, z - b.x * sin + b.z * cos]);
   }
+  makeRoom([actor, victim], x, z, sin, cos);
+  if (calm() || how === 'short') return duckFor(homeEye(), spots, [actor, victim]);
+  const [across, along_] = [0, 1].map(i => [Math.min(...spots.map(s => s[i])), Math.max(...spots.map(s => s[i]))]);
+  const far = clamp(4.3 + 0.42 * Math.hypot(across[1] - across[0], along_[1] - along_[0]), 5, 6);
+  const middle = { x: (across[0] + across[1]) / 2, z: (along_[0] + along_[1]) / 2, far };
+  goNear(middle, spots, [actor, victim], turn => Math.abs(Math.abs(nearest(turn - heading)) - 90) / 60);
+}
+
+function awaitCamera() {
+  const wait = { t: 0, length: 2, tick: () => view.t >= 1 && (wait.t = wait.length) };
+  scenes.push(wait);
 }
 
 // dir: the way the attacker goes, in squares, as { x, y } of length 1. at: the square of the fight.
@@ -354,7 +387,7 @@ function fighting(actor, victim, at, dir, how, done) {
   const short = how === 'short';
   const start = startOf(scene_, short);
   const length = lengthFor(scene_, short);
-  const heading = 180 - Math.atan2(dir.x, dir.y) / RAD;
+  const heading = headingOf(dir);
   const sin = Math.sin(heading * RAD);
   const cos = Math.cos(heading * RAD);
   const cx = X(at);
@@ -383,8 +416,6 @@ function fighting(actor, victim, at, dir, how, done) {
         $('caption').className = 'show';
         $('skip').hidden = false;
         tell(say(`f_${scene_.name}`));
-        if (!rushing) makeRoom(cx, cz, sin, cos);
-        if (!calm() && !short) lookAt(cx - sin * 0.45, cz - cos * 0.45, heading);
       }
       const t = start + k * (scene_.end - start);
       const now = sceneAt(scene_, t, actor.side, calm());
@@ -411,16 +442,16 @@ function fighting(actor, victim, at, dir, how, done) {
       leave(victim);
       bench(victim.kind, victim.side);
       endFight();
-      view.to = null;
+      go(null);
       done?.();
     },
   );
 }
 
-// Whoever stands too near steps aside, and whoever stands before the camera ducks.
-function makeRoom(cx, cz, sin, cos) {
+// Whoever stands too near steps aside.
+function makeRoom(two, cx, cz, sin, cos) {
   for (const o of actors.values()) {
-    if (o === fight.a || o === fight.v) continue;
+    if (two.includes(o)) continue;
     const dx = o.at.x - cx;
     const dz = o.at.z - cz;
     const along_ = Math.max(-1.1, Math.min(0.2, dx * sin + dz * cos));
@@ -434,24 +465,70 @@ function makeRoom(cx, cz, sin, cos) {
   }
 }
 
-function lookAt(x, z, heading) {
-  // The camera goes to the side of the fight, never behind anyone's back, and as near to its usual place as that allows.
-  const home = flipped() ? 180 : 0;
-  const side = [heading + 68, heading - 68, heading + 112, heading - 112]
-    .map(a => ((((a - home) % 360) + 540) % 360) - 180)
-    .sort((p, q) => Math.abs(p) - Math.abs(q))[0];
-  const turn = (side + home) * RAD;
-  view.to = { x, z, turn };
-  const dx = Math.sin(turn);
-  const dz = Math.cos(turn);
-  for (const o of actors.values()) {
-    if (o === fight.a || o === fight.v) continue;
-    const ox = o.at.x + o.aside[0] - x;
-    const oz = o.at.z + o.aside[1] - z;
-    const ahead = ox * dx + oz * dz;
-    const off = Math.abs(ox * dz - oz * dx);
-    o.duck = ahead > 0.25 && ahead < 3.6 && off < 0.95 + ahead * 0.16 ? 1 : 0;
+// ---- Where the camera goes to see something near, with nobody in the way
+const nearest = a => (((a % 360) + 540) % 360) - 180; // an angle, from -180 to 180
+const HEIGHTS = [
+  [0.82, 0.66],
+  [0.66, 0.84],
+];
+const eyeOf = ({ x, z, turn, far = 5, high = 0 }) => {
+  const away = far * Math.max(1, 1.25 / camera.aspect);
+  const [out, up] = HEIGHTS[high];
+  return [x + Math.sin(turn * RAD) * away * out, away * up, z + Math.cos(turn * RAD) * away * out];
+};
+
+const homeEye = () => board.worldToLocal(_home.at.clone()).toArray();
+
+// Who stands between an eye and these spots, and over how many of the lines of sight.
+const LOOKS = [0.05, 0.5, 1.1];
+function inTheWay([ex, ey, ez], spots, those) {
+  const found = new Map();
+  for (const o of [...actors.values(), ...benched]) {
+    if (those.includes(o)) continue;
+    const [ax, az] = o.aside ?? [0, 0];
+    const ox = o.at.x + ax;
+    const oz = o.at.z + az;
+    const size = o.at.size;
+    const top = o.at.y + o.tall * size + 0.1;
+    let n = 0;
+    for (const [x, z] of spots) {
+      const long = Math.hypot(x - ex, z - ez);
+      const k = ((ox - ex) * (x - ex) + (oz - ez) * (z - ez)) / (long * long);
+      if (k <= 0 || k > 1 || Math.hypot(ex + (x - ex) * k - ox, ez + (z - ez) * k - oz) > 0.56 * size) continue;
+      const low = Math.min(1, k + (0.4 * size) / long); // where the line leaves the body it is lowest
+      for (const y of LOOKS) if (ey + (y - ey) * low < top) n++;
+    }
+    if (n) found.set(o, n);
   }
+  return found;
+}
+
+function duckFor(eye, spots, those) {
+  const found = inTheWay(eye, spots, those);
+  for (const o of [...actors.values(), ...benched]) o.duck = found.has(o) ? 1 : 0;
+}
+
+// The side with the freest view, near the camera's usual side; price: what else counts against a side. Whoever is still
+// in the way sinks into the board.
+function goNear(to, spots, those, price) {
+  const home = flipped() ? 180 : 0;
+  let best = null;
+  for (let turn = -180; turn < 180; turn += 15)
+    for (const high of [0, 1]) {
+      const way = { ...to, turn, high };
+      let lines = 0;
+      for (const n of inTheWay(eyeOf(way), spots, those).values()) lines += n;
+      const sum = (lines / (spots.length * LOOKS.length)) * 1.5 + price(turn) + Math.abs(nearest(turn - home)) / 150 + high * 0.25;
+      if (!best || sum < best.sum) best = { sum, way };
+    }
+  duckFor(eyeOf(best.way), spots, those);
+  go(best.way);
+}
+
+// The camera sets off from wherever it is now.
+function go(to) {
+  if (!to && !view.to) return;
+  view = { t: calm() ? 1 : 0, from: { at: camera.position.clone(), look: _lookNow.clone() }, to };
 }
 
 const _home = { at: new THREE.Vector3(), look: new THREE.Vector3(0, 0, 0.1) };
@@ -460,25 +537,30 @@ const _lookNow = new THREE.Vector3();
 function resized() {
   fitCamera(11.6, 9.9, { tilt: 0.93, target: [0, 0, 0.1], margin: 0.93 });
   _home.at.copy(camera.position);
-  view.k = 0;
+  if (!view.to) view.t = 1;
   fitPixels();
   shadows(true);
 }
 
+const TRAVEL = 0.9; // seconds
 function drawCamera(dt) {
-  view.k = calm() ? 0 : damp(view.k, view.to ? 1 : 0, view.to ? 3.2 : 4, dt);
-  if (!view.to && view.k < 0.002) view.k = 0;
+  view.t = Math.min(1, view.t + dt / TRAVEL);
+  let goal = _home;
   if (view.to) {
-    const { x, z, turn } = view.to;
-    const far = 5 * Math.max(1, 1.25 / camera.aspect);
-    _near.look.set(x, 0.62, z);
+    goal = _near;
+    _near.look.set(view.to.x, 0.62, view.to.z);
     board.localToWorld(_near.look);
-    _near.at.set(x + Math.sin(turn) * far * 0.82, far * 0.66, z + Math.cos(turn) * far * 0.82);
+    _near.at.set(...eyeOf(view.to));
     board.localToWorld(_near.at);
   }
-  const k = view.k * view.k * (3 - 2 * view.k);
-  camera.position.lerpVectors(_home.at, _near.at, k);
-  _lookNow.lerpVectors(_home.look, _near.look, k);
+  const k = view.t * view.t * (3 - 2 * view.t);
+  if (k < 1) {
+    camera.position.lerpVectors(view.from.at, goal.at, k);
+    _lookNow.lerpVectors(view.from.look, goal.look, k);
+  } else {
+    camera.position.copy(goal.at);
+    _lookNow.copy(goal.look);
+  }
   camera.lookAt(_lookNow);
 }
 
@@ -670,44 +752,86 @@ function promoting(actor, kind, square) {
   });
 }
 
-// The end, once for all: winners jump, the beaten king kneels; in a draw everyone nods off.
-function finale(winner) {
+// The end, once for all, and for so many seconds: the camera goes to the beaten king, who falls; the squares along which he is
+// held glow. Winners jump. In a draw everyone nods off.
+function finale(winner, why, seconds) {
   const start = new Map();
   const king = winner === null ? null : [...actors.values()].find(a => a.kind === 6 && a.side !== winner);
-  if (king) {
-    const z = Z(king.sq);
-    const x = X(king.sq);
-    step(0, null, () => {
-      if (!calm() && !rushing) view.to = { x: x * 0.8, z: z * 0.8, turn: flipped() ? Math.PI : 0 };
-    });
-  }
-  step(
-    2.8,
-    k => {
-      const t = k * 2.8;
-      for (const actor of actors.values()) {
-        if (!start.has(actor)) start.set(actor, { ...actor.at });
-        const home = settled(actor);
-        const to = { ...home };
-        const into = Math.min(1, t * 2.2);
-        let p;
-        if (winner === null) {
-          p = actor.kind === 6 ? 'sit' : 'doze';
-          if (actor.kind === 6) to.y = -0.24;
-        } else if (actor === king) {
-          p = 'kneel';
-          to.y = -0.22;
-        } else if (actor.side === winner) {
-          p = 'cheer';
-          if (!calm()) to.y = 0.3 * Math.abs(Math.sin(t * 5 + actor.quirk)) * Math.min(1, t) * Math.min(1, (2.8 - t) * 3);
-        } else p = 'doze';
-        actor.at = mixed(start.get(actor), { ...to, ...POSES[p] }, into);
+  const falls = why === 'mate' || why === 'resign';
+  beaten = why === 'mate' ? heldAlong(king.sq) : [];
+  // He falls to the side where there is room.
+  const room = way => {
+    const x = X(king.sq) + way;
+    return x > -4 && x < 4 && !(actors.has(king.sq + way) && !actors.get(king.sq + way).duck);
+  };
+  let side = 0;
+  step(0, null, () => {
+    if (!king) return calm() || go({ x: 0, z: 0, turn: flipped() ? 180 : 0, far: 8.6 });
+    const [x, z] = [X(king.sq), Z(king.sq)];
+    // Towards whoever holds him, if that is not too far to see both.
+    const by = beaten.filter(s => actors.has(s) && s !== king.sq).map(s => [X(s), Z(s)]);
+    const far = Math.min(1.6, ...by.map(([a, b]) => Math.hypot(a - x, b - z)));
+    const [bx, bz] = by[0] ?? [x, z];
+    const k = far / 2 / (Math.hypot(bx - x, bz - z) || 1);
+    const to = { x: x + (bx - x) * k, z: z + (bz - z) * k, far: 4 + (by.length ? far * 0.6 : 0) };
+    const spots = [[x, z], [x + 0.5, z], [x - 0.5, z], ...by];
+    goNear(to, spots, [king, ...beaten.map(s => actors.get(s))], turn => Math.abs(nearest(turn - homeYaw(king.side))) / 50);
+  });
+  step(seconds, k => {
+    const t = k * seconds;
+    for (const actor of actors.values()) {
+      if (!start.has(actor)) start.set(actor, { ...actor.at });
+      const to = { ...settled(actor) };
+      let into = Math.min(1, t * 2.2);
+      let p = 'doze';
+      if (winner === null) {
+        if (actor.kind === 6) {
+          p = 'sit';
+          to.y = -0.24;
+        }
+      } else if (actor === king && falls) {
+        // He sways, and then he tips over.
+        side ||= (king.side ? -1 : 1) * (room(1) ? 1 : room(-1) ? -1 : king.sq % 8 < 4 ? 1 : -1);
+        const down = calm() ? 1 : Math.min(1, Math.max(0, (t - 1.1) / 0.55)) ** 2;
+        const bounce = calm() || t < 1.65 ? 0 : 7 * Math.abs(Math.sin((t - 1.65) * 9)) * Math.exp(-(t - 1.65) * 5);
+        p = down < 1 ? 'stagger' : 'stand';
+        to.roll = side * 84 * down - bounce + (down || calm() ? 0 : 7 * Math.sin(t * 8) * into);
+        to.y = 0.3 * down;
+        if (down === 1 && !actor.fell && !rushing) {
+          actor.fell = true;
+          cue('thud');
+          if (!calm()) puff(X(actor.sq), 0.05, Z(actor.sq), 16, actor.side);
+        }
+      } else if (actor === king) {
+        p = 'kneel';
+        to.y = -0.22;
+      } else if (actor.side === winner) {
+        p = 'cheer';
+        if (!calm()) to.y = 0.3 * Math.abs(Math.sin(t * 5 + actor.quirk)) * Math.min(1, t) * Math.min(1, (seconds - t) * 3);
       }
-    },
-    () => {
-      view.to = null;
-    },
-  );
+      if (calm()) into = 1;
+      actor.at = mixed(start.get(actor), { ...to, ...POSES[p] }, into);
+    }
+  });
+}
+
+// The squares of everyone who gives check, the king's own, and those between them.
+function heldAlong(at) {
+  const { p } = game;
+  const mine = p.white ? 8 : 0;
+  const all = new Set([at]);
+  for (const [s, v] of p.b.entries()) {
+    if (!v || v >> 3 === mine >> 3) continue;
+    // Alone against him: the other attackers are only bodies in the way.
+    const b = p.b.map((w, i) => (w && i !== s && w >> 3 !== mine >> 3 ? 1 | mine : w));
+    if (!rules.check({ ...p, b }, p.white)) continue;
+    all.add(s);
+    const dx = (s % 8) - (at % 8);
+    const dy = (s >> 3) - (at >> 3);
+    if (!dx || !dy || Math.abs(dx) === Math.abs(dy))
+      for (let i = 1; i < Math.max(Math.abs(dx), Math.abs(dy)); i++) all.add(at + i * (Math.sign(dx) + 8 * Math.sign(dy)));
+  }
+  return [...all];
 }
 
 let _ms = new THREE.Matrix4();
@@ -717,8 +841,9 @@ function drawStage(dt) {
   let n = [0, 0];
   for (const actor of actors.values()) {
     let at = actor.at;
-    if (!busy) at = actor.at = settled(actor);
+    if (!busy && !finished) at = actor.at = settled(actor);
     at = { ...at };
+    let up = at.y;
     const inFight = fight && (actor === fight.a || actor === fight.v);
     if (!inFight && at.gait === 0 && !finished) idling(actor, at);
     if (!inFight) {
@@ -727,7 +852,8 @@ function drawStage(dt) {
       actor.low = damp(actor.low ?? 0, actor.duck, 9, dt);
       at.x += actor.sx;
       at.z += actor.sz;
-      at.tall *= 1 - 0.62 * actor.low;
+      up = at.y;
+      at.y -= (actor.tall + 0.25) * actor.low; // down through the board, out of the picture
       if (fight) {
         const dx = fight.a.at.x - at.x;
         const dz = fight.a.at.z - at.z;
@@ -742,7 +868,7 @@ function drawStage(dt) {
     pose(actor, at);
     actor.sign.visible = opt.signs === 1 && at.show > 0;
     actor.sign.position.y = actor.tall + 0.35;
-    if (at.show && at.y > -0.3 && !inFight) {
+    if (at.show && up > -0.3 && !inFight) {
       const m = n[actor.side]++;
       for (const [i, o] of signs.stands[actor.side].entries()) o.setMatrixAt(m, _ms.makeTranslation(at.x, i ? 0.012 : 0.02, at.z));
     }
@@ -752,6 +878,11 @@ function drawStage(dt) {
       o.count = n[side];
       o.instanceMatrix.needsUpdate = true;
     }
+  for (const one of benched) {
+    const low = damp(one.low ?? 0, one.duck ?? 0, 9, dt);
+    if (Math.abs(low - (one.low ?? 0)) > 1e-4) pose(one, { ...one.at, y: one.at.y - 1.3 * low });
+    one.low = low;
+  }
   drawCamera(dt);
   return drawDust(dt) || busy;
 }

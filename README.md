@@ -50,7 +50,7 @@ One HTML file drawn with three.js, with nothing to download. It follows your Oma
 
 - English, Portuguese, Spanish, French, German and Simplified Chinese. It follows your system, or choose in the options. The translations were made by an AI and no native speaker has checked them yet, so corrections are welcome.
 - Playable by keyboard alone, with a gamepad, or with a mouse. The board, the moves, the fights and the results are also there for screen readers, though this has been checked only by automated tests so far.
-- With less movement, the camera stays where it is, nothing shakes, and fights are short unless you choose otherwise. It is the default if your system asks for it.
+- With less movement, the camera never glides (only at the end it shows the beaten king from near), nothing shakes, and fights are short unless you choose otherwise. It is the default if your system asks for it.
 - The options can put the usual chess signs over everyone's head, and hide the coordinates.
 - If something goes wrong, the options have a log to look at or save. It stays on your computer, and leaves out file paths.
 

@@ -113,6 +113,7 @@ function drawTable(dt) {
 let scenes = [];
 const step = (length, tick, end) => scenes.push({ t: 0, length, tick, end });
 function runScenes(dt) {
+  const was = finished;
   while (scenes.length && dt > 0) {
     const s = scenes[0];
     const used = Math.min(dt, s.length - s.t);
@@ -122,6 +123,7 @@ function runScenes(dt) {
     if (s.t < s.length - 1e-9) return;
     scenes.shift();
     s.end?.();
+    if (finished !== was) return; // nobody hurries past the last moment by skipping the fight before it
     if (!s.length) dt -= 1e-4;
   }
 }
@@ -340,5 +342,6 @@ function resign() {
   scenes = [];
   layout();
   const loser = game.two ? match.turn(game) : game.me;
+  theEnd(1 - loser, 'resign');
   finish(game.two ? 1 : -1, game.two ? winsTitle(1 - loser) : say('resigned'), say('gaveUp', { who: SIDES[loser] }));
 }

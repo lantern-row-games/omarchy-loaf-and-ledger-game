@@ -56,7 +56,6 @@ function reset() {
   hush();
   scenes = [];
   rushing = finished = false;
-  view.to = null;
   const old = savedGame();
   game = (!fresh && old) || match.begin({ two: opt.two, level: opt.level, me: opt.side, clock: CLOCKS[opt.clock] });
   fresh = false;
@@ -79,23 +78,26 @@ function over() {
   const end = match.verdict(game);
   if (!end) return false;
   const { winner, why } = end;
-  finished = true;
   const says = say(`end_${why}`, { who: SIDES[sideNow()] });
-  finale(winner);
-  if (why === 'mate') herald(say('mate'), 2.2);
-  else herald(says, 2.2);
-  step(0, null, () => {
-    rushing = false;
-    const detail = say('after', { why: says, n: Math.ceil(game.list.length / 2) });
-    if (winner === null) finish(0, say('drawn'), detail);
-    else
-      finish(
-        game.two || winner === game.me ? 1 : -1,
-        game.two ? winsTitle(winner) : say(winner === game.me ? 'victory' : 'defeat'),
-        detail,
-      );
-  });
+  const detail = say('after', { why: says, n: Math.ceil(game.list.length / 2) });
+  tell(why === 'mate' ? say('mate') : says);
+  theEnd(winner, why);
+  if (winner === null) finish(0, say('drawn'), detail);
+  else
+    finish(game.two || winner === game.me ? 1 : -1, game.two ? winsTitle(winner) : say(winner === game.me ? 'victory' : 'defeat'), detail);
   return true;
+}
+
+// The last moment is played on the board before the page with the result; see finale.
+let moment = 0;
+const lastMoment = () => moment;
+function theEnd(winner, why) {
+  finished = true;
+  rushing = false;
+  sel = hint = promo = null;
+  $('promote').hidden = true;
+  moment = calm() ? 2 : why === 'mate' ? 4 : 3;
+  finale(winner, why, moment);
 }
 
 // Plays a move and stages it: the walk, the fight, and whatever else comes with it.
@@ -141,8 +143,10 @@ function commit(m) {
     ]);
   } else {
     const dir = approach(taken, from, victim.at);
-    walk(actor, wayTo(taken, from, victim.at, dir));
     actors.set(-1, loser); // still on the stage, on no square
+    setTheScene(actor, loser, victim.at, dir, style);
+    walk(actor, wayTo(taken, from, victim.at, dir));
+    awaitCamera();
     fighting(actor, loser, victim.at, dir, style, () => actors.delete(-1));
     if (passing)
       walk(actor, [
@@ -300,7 +304,6 @@ function undo() {
   if (!n) return void sound(150, 0.09, 'triangle', 110, 0.12);
   scenes = [];
   rushing = finished = false;
-  view.to = null;
   layout();
   nextTurn();
   if (game.list.length) keep();
@@ -356,12 +359,8 @@ function update(dt) {
   } else runScenes(dt);
   if (state !== 'playing') return;
   if (wasPressed('info')) return urge(standing());
-  if (wasPressed('undo') && !finished) return undo();
+  if (wasPressed('undo')) return undo();
   if (fight && (wasPressed('action') || wasPressed('cancel') || wasClicked(0))) {
-    rushing = true;
-    return;
-  }
-  if (finished && scenes.length && (wasPressed('action') || wasClicked(0))) {
     rushing = true;
     return;
   }
@@ -432,6 +431,7 @@ function layMarks(idle) {
   marks.takes.forEach((m, i) => lay(m, takes[i]));
   lay(marks.chosen, idle ? sel : null);
   lay(marks.check, king);
+  marks.line.forEach((m, i) => lay(m, beaten[i]));
   lay(marks.cursor, idle ? at : null);
   marks.hint.forEach((m, i) => lay(m, hint === null || !idle ? null : i ? (hint >> 6) & 63 : hint & 63));
   for (const m of labels) {
@@ -453,12 +453,13 @@ function showStatus(last, idle) {
 // whose turn was last read out
 function draw(dt) {
   if (state !== 'playing' && !scenes.length) hear();
+  if (finished && state !== 'playing') runScenes(dt); // the last moment; update rests by then
   drawTable(dt);
   const playing = state === 'playing';
   const stirring = drawStage(state === 'paused' || state === 'options' || state === 'help' ? 0 : dt);
   const idle = playing && mine() && !scenes.length && !finished;
   const now = [game.list.length, sel, hint, promo?.to, at, idle, state].join();
-  moving = stirring || now !== drawn || view.k > 0;
+  moving = stirring || now !== drawn || !!view.to || view.t < 1;
   drawn = now;
   shadows(stirring || !calm() || now !== told || !playing);
   music(98, [0, 2, 4, 5, 7, 9, 10], !!fight || (playing && inCheck()), playing || state === 'title');

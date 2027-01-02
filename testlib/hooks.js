@@ -57,6 +57,13 @@ window.T = {
   calm,
   name: NAME,
   words: WORDS[LANG],
+  // The last moment of a game: how long it still lasts, and the way past it.
+  get moment() {
+    return state === 'ending' ? _momentLeft : 0;
+  },
+  skip: () => {
+    _momentLeft = 0;
+  },
   end: () => {
     scenes = [];
     resign();
@@ -66,8 +73,7 @@ window.T = {
   sceneAt,
   near(x, z, deg) {
     scenes = [{ t: 0, length: 1e9 }];
-    view.to = { x, z, turn: deg * RAD };
-    view.k = 1;
+    view = { t: 1, from: null, to: { x, z, turn: deg } };
   },
   scene,
   camera,
@@ -83,10 +89,12 @@ window.T = {
     const v = enter(victim, 1 - side, side ? 28 : 35);
     actors.delete(v.sq);
     actors.set(-1, v);
-    fighting(a, v, v.sq, side ? { x: 0, y: -1 } : { x: 0, y: 1 }, 'full');
+    const dir = { x: 0, y: side ? -1 : 1 };
+    setTheScene(a, v, v.sq, dir, 'full');
+    fighting(a, v, v.sq, dir, 'full');
     state === 'playing' || show('playing');
     runScenes(t);
-    view.k = 1;
+    view.t = 1;
     scenes = [{ t: 0, length: 1e9 }];
   },
 };

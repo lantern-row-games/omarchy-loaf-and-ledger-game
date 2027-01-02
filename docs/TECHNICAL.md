@@ -40,6 +40,10 @@ A game is one object: position, moves, clock times and captured pieces. A move i
 
 Saves are in the browser's storage under `omarchy-game:loaf-and-ledger:`. `state` holds the settings of the game and its list of moves. It is played through again when read, and dropped if a move is not legal. `options` holds players, level, side, clock, signs, coordinates and fights. `tally` holds results per level. The shared frame keeps language, comfort, sound, keys and a log.
 
+## The camera
+
+Before a fight `setTheScene` in `src/stage.js` takes every spot the scene will lead the two to, tries 48 places for the camera, and goes to the one with the freest view (`inTheWay` counts the lines of sight that others cut). Who is still in the way sinks into the board. The fight waits for the camera. `finale` shows the end of a game the same way; the page with the result follows after `lastMoment()` seconds.
+
 ## Changing a fight
 
 A fight is one `staged(...)` entry in `src/scenes.js`: frames for attacker and victim, things, sound cues, the moment that matters and when the attacker takes the square. Its name needs a caption `f_<name>` in six languages. `src/pose-tables.js` has the poses.
