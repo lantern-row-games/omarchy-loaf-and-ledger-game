@@ -336,6 +336,7 @@ function tread(a) {
   noise(seconds * 0.6, volume * 0.8, tone * 2);
   knockOn('wood', { volume: volume * 0.22, pitch: a.kind === 4 ? 1.1 : 1.9 });
 }
+
 function turnHome(a, seconds = 0.22) {
   let from;
   step(seconds, k => {
@@ -698,6 +699,7 @@ const SHOP_BELL = {
   ],
   thump: [300, 250, 0, 60],
 };
+
 Object.assign(CUES, {
   shopBell: () => [0, 0.14].forEach(wait => knockOn(SHOP_BELL, { volume: wait ? 0.07 : 0.1, pitch: wait ? 1.06 : 1, wait })),
   oven: () => {

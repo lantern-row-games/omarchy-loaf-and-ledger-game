@@ -443,6 +443,7 @@ function surroundings(on, share) {
   wards[0].play('bakery', BAKERY, loud * share);
   wards[1].play('office', OFFICE, loud * (1 - share));
 }
+
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) wards?.forEach(w => w.hush());
 });

@@ -9,6 +9,7 @@ export function loafShare(board) {
   for (const v of board) lead += (v & 8 ? 1 : -1) * WORTH[v & 7];
   return Math.min(0.85, Math.max(0.15, 0.5 + lead / 16));
 }
+
 // True when a clock has just begun one of its last ten seconds.
 export const lastSeconds = (before, after) => after > 0 && after <= 10 && Math.ceil(after) < Math.ceil(before);
 export function chessMatch(rules) {

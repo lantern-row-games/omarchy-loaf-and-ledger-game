@@ -4,16 +4,19 @@ const forgetSounds = () => {
   wards = null;
   done_ = new Set();
 };
+
 // For a sound that is left out of all at once: played through `each`, but only the first time.
 const once = play => () => {
   if (done_.has(play)) return;
   done_.add(play);
   play();
 };
+
 const before = (noises, tones) => () => {
   for (const given of noises) noise(...given);
   for (const given of tones) sound(...given);
 };
+
 const man = (kind, side) => () => tread({ kind, side });
 const four = step_ => () => [0, 240, 480, 720].forEach(ms => setTimeout(step_, ms));
 const walkOf = (kind, side) => four(man(kind, side));

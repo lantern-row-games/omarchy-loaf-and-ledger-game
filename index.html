@@ -3902,6 +3902,7 @@ function loafShare(board) {
   for (const v of board) lead += (v & 8 ? 1 : -1) * WORTH[v & 7];
   return Math.min(0.85, Math.max(0.15, 0.5 + lead / 16));
 }
+
 // True when a clock has just begun one of its last ten seconds.
 const lastSeconds = (before, after) => after > 0 && after <= 10 && Math.ceil(after) < Math.ceil(before);
 function chessMatch(rules) {
@@ -7315,6 +7316,7 @@ function tread(a) {
   noise(seconds * 0.6, volume * 0.8, tone * 2);
   knockOn('wood', { volume: volume * 0.22, pitch: a.kind === 4 ? 1.1 : 1.9 });
 }
+
 function turnHome(a, seconds = 0.22) {
   let from;
   step(seconds, k => {
@@ -7677,6 +7679,7 @@ const SHOP_BELL = {
   ],
   thump: [300, 250, 0, 60],
 };
+
 Object.assign(CUES, {
   shopBell: () => [0, 0.14].forEach(wait => knockOn(SHOP_BELL, { volume: wait ? 0.07 : 0.1, pitch: wait ? 1.06 : 1, wait })),
   oven: () => {
@@ -8348,6 +8351,7 @@ function surroundings(on, share) {
   wards[0].play('bakery', BAKERY, loud * share);
   wards[1].play('office', OFFICE, loud * (1 - share));
 }
+
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) wards?.forEach(w => w.hush());
 });
