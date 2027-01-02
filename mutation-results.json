@@ -1,0 +1,50 @@
+{
+  "src/rules.js": {
+    "unnoticed": 0,
+    "github": "a885fa7",
+    "fingerprint": "f9933e9bfd39",
+    "date": "2027-01-02"
+  },
+  "src/mind.js": {
+    "unnoticed": 0,
+    "github": "a885fa7",
+    "fingerprint": "527ce6a6fb59",
+    "date": "2027-01-02"
+  },
+  "src/match.js": {
+    "unnoticed": 0,
+    "github": "a885fa7",
+    "fingerprint": "3fc5f3618e9b",
+    "date": "2027-01-02"
+  },
+  "src/walk.js": {
+    "unnoticed": 0,
+    "github": "a885fa7",
+    "fingerprint": "c9e819cc0e69",
+    "date": "2027-01-02"
+  },
+  "src/poses.js": {
+    "unnoticed": 0,
+    "github": "a885fa7",
+    "fingerprint": "e588c33690c5",
+    "date": "2027-01-02"
+  },
+  "src/shared/kit.js": {
+    "unnoticed": 0,
+    "github": "a885fa7",
+    "fingerprint": "283cf1773a12",
+    "date": "2027-01-02"
+  },
+  "src/shared/binds.js": {
+    "unnoticed": 0,
+    "github": "a885fa7",
+    "fingerprint": "5d5620cccb13",
+    "date": "2027-01-02"
+  },
+  "src/shared/mixer.js": {
+    "unnoticed": 0,
+    "github": "a885fa7",
+    "fingerprint": "fbe670ed90ac",
+    "date": "2027-01-02"
+  }
+}

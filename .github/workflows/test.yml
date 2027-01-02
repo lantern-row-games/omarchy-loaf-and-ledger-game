@@ -1,4 +1,6 @@
-# Runs every test on every push: unit tests, coverage, all browser checks, and the mutation tests in parts side by side.
+# On every push: unit tests, coverage, all browser checks, and whether the mutation results that came with the code belong to it.
+# Mutation tests run on the developer's computer before a push (npm run mutation -- --changed). Here they run on pull requests,
+# and whenever this workflow is started by hand, in parts side by side.
 name: Tests
 
 on:
@@ -30,8 +32,9 @@ jobs:
         run: npm test
       - name: Coverage must stay at 100% (lines, branches, functions)
         run: npm run coverage
-      - name: Mutation results that came with the code
-        run: node scripts/mutation-current.mjs
+      - name: Mutation results that came with the code are complete, and belong to it
+        if: ${{ github.event_name == 'push' }}
+        run: node scripts/mutation-current.mjs --check
       - name: Into how many parts the mutation run is split ("mutationParts" in package.json)
         id: parts
         run: |
@@ -65,12 +68,11 @@ jobs:
         env:
           THRIFT: 8
 
-  # While a game is in development, in a private repository, its mutation tests run on the developer's computer: their
-  # numbers are in mutation-results.json. Once it is public they run here on every push. By hand they run here any time.
+  # Not on a push: those results come with the code. A pull request may come from someone who can't run them.
   mutation:
     name: Mutation score must stay at 100% (${{ matrix.part }})
     needs: test
-    if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
+    if: ${{ github.event_name != 'push' }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
