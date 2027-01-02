@@ -418,16 +418,16 @@ const clockText = side => {
 const SOUND_KINDS = { effects: 5, surroundings: 5, voices: 5, music: 5 };
 const SOUND_SAMPLES = { voices: () => cue('mumble') };
 const BAKERY = [
-  { kind: 'hiss', low: 240, high: 60, volume: 0.0043, sway: [2, 0.4] }, // the oven
-  { kind: 'drops', times: 30, tone: [900, 2600], decay: 300, volume: 0.0076 }, // crusts
-  { kind: 'drops', times: 5, tone: [180, 320], decay: 35, volume: 0.019 }, // dough, slapped down
-  { kind: 'drops', times: 3, tone: [2900, 3700], decay: 25, volume: 0.0059 }, // a bird, this early
+  { kind: 'hiss', low: 240, high: 60, volume: 0.0011, sway: [2, 0.4] }, // the oven
+  { kind: 'drops', times: 30, tone: [900, 2600], decay: 300, volume: 0.002 }, // crusts
+  { kind: 'drops', times: 5, tone: [180, 320], decay: 35, volume: 0.0049 }, // dough, slapped down
+  { kind: 'drops', times: 3, tone: [2900, 3700], decay: 25, volume: 0.0016 }, // a bird, this early
 ];
 const OFFICE = [
-  { kind: 'hiss', low: 500, high: 150, volume: 0.0017 }, // the room
-  { kind: 'hiss', low: 5500, high: 2800, volume: 0.0012, sway: [43, 1] }, // pens
-  { kind: 'drops', times: 9, tone: [700, 1100], decay: 150, volume: 0.014 }, // files put down
-  { kind: 'drops', times: 1, tone: [880, 881], decay: 2.5, volume: 0.0076 }, // a bell, far off
+  { kind: 'hiss', low: 500, high: 150, volume: 0.00044 }, // the room
+  { kind: 'hiss', low: 5500, high: 2800, volume: 0.00031, sway: [43, 1] }, // pens
+  { kind: 'drops', times: 9, tone: [700, 1100], decay: 150, volume: 0.0036 }, // files put down
+  { kind: 'drops', times: 1, tone: [880, 881], decay: 2.5, volume: 0.002 }, // a bell, far off
 ];
 // The two play at once, the bakery to the left and the office to the right, each as loud as its side's share of the board.
 let wards = null;

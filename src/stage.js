@@ -332,7 +332,7 @@ function walk(actor, way, { gait = 0.9, before } = {}) {
 const TREADS = { 4: [0.07, 0.16, 260], 2: [0.03, 0.12, 1500] };
 function tread(a) {
   const [seconds, volume, tone] = TREADS[a.kind] ?? [0.03, 0.06, 700];
-  if (!a.side) return noise(seconds * 1.7, volume * 1.2, tone * 0.5);
+  if (!a.side) return noise(seconds * 1.7, volume * 1.7, tone * 0.5);
   noise(seconds * 0.6, volume * 0.8, tone * 2);
   knockOn('wood', { volume: volume * 0.22, pitch: a.kind === 4 ? 1.1 : 1.9 });
 }
