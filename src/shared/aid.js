@@ -62,7 +62,7 @@ const put_ = (id, text) => {
     body { color: var(--text); font-family: ${FACE}; } .key, .screen h1, button b { color: var(--bright); } .dim { color: var(--soft); }
     button { color: var(--text); border-color: var(--edge); } .row, #hud, #panel { flex-wrap: wrap; } .screen { overflow: auto; } .screen > div { margin: auto; max-width: min(92vw, 1000px); box-sizing: border-box; outline: none; }
     :focus-visible, .by-pad .screen :is(button, select, input, textarea, a):focus { outline: 3px solid var(--bright); outline-offset: 2px; } #settings.binds { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 0 26px; text-align: left; } #settings.binds > p { grid-column: 1 / -1; margin: 4px 0; } #options .binds .row { flex-wrap: nowrap; padding: 0; margin: 4px 0; } #options .binds .row > span { flex: 1; width: auto; margin: 0; text-align: left; } #settings.binds .row button { min-width: 4.6em; padding: 5px 9px; } #settings.binds .row .wide { min-width: 0; flex: 1; } .grab { outline: 3px solid var(--bright); } button.plain { background: none; border: none; padding: 4px 10px; font-size: 18px; } .away { position: fixed; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-    #options .row { align-items: center; justify-content: flex-start; margin: 10px 0; padding-left: calc(7.5em + 18px); } #options .row > span { width: 7.5em; margin-left: calc(-7.5em - 18px); text-align: right; margin-inline-end: 8px; } #log { width: min(80vw, 860px); height: 34vh; font: 13px monospace; background: var(--background); color: var(--text); pointer-events: auto; }
+    #options .row { align-items: center; justify-content: flex-start; margin: 10px 0; padding-left: calc(7.5em + 18px); } #options .row > span { width: 7.5em; margin-left: calc(-7.5em - 18px); text-align: right; margin-inline-end: 8px; } #options .steps button { min-width: 3.9em; padding-inline: 6px; } #log { width: min(80vw, 860px); height: 34vh; font: 13px monospace; background: var(--background); color: var(--text); pointer-events: auto; }
     /* Chinese may break after any letter: short labels stay whole, and no line is left with one letter. */
     button:lang(zh) { font-family: ${_face(true)}; } :where(h1, h2, button, td.key, .row > span, #hud > span):lang(zh) { word-break: keep-all; overflow-wrap: break-word; } :where(p, td):lang(zh) { text-wrap: pretty; }
     @media (max-height: 640px) { .screen > div { padding: 12px 24px; } .screen h1 { font-size: 34px; margin-bottom: 4px; } .screen p, button { font-size: 15px; } .row { margin: 5px 0 !important; } }
@@ -188,6 +188,30 @@ function _setting(name, choices, at, act) {
   return row;
 }
 
+// How loud: everything, then each kind of sound the game has. A change plays a little of that kind.
+let _soundRow = null;
+function _volumeRow(kind) {
+  const percent = new Intl.NumberFormat(tagOf(LANG), { style: 'percent' });
+  const steps = Array.from({ length: VOLUME_STEPS + 1 }, (_, step) => (step ? percent.format(step / VOLUME_STEPS) : say('off')));
+  const row = _setting(say(`vol_${kind}`), steps, volumes()[kind], step => {
+    setVolume(kind, step);
+    _playSample(kind);
+    if (_muted) urge(say('soundIsOff'));
+  });
+  if (kind !== 'all') row.setAttribute('aria-label', say('volumeOf', { what: say(`vol_${kind}`) }));
+  row.classList.add('steps');
+  row.dataset.kind = kind;
+}
+
+// The sound may be turned on or off with its key while the options are open.
+function _markSound() {
+  if (state !== 'options' || !_soundRow?.isConnected) return;
+  [..._soundRow.querySelectorAll('button')].forEach((b, n) => {
+    b.classList.toggle('on', n === Number(_muted));
+    b.setAttribute('aria-pressed', n === Number(_muted));
+  });
+}
+
 const _comfortable = (key, value) => {
   comfort[key] = value;
   saved.set('comfort', comfort);
@@ -225,10 +249,8 @@ function openOptions() {
     n => _comfortable('motion', ['auto', 'less', 'full'][n]),
   );
   if (PALETTE.mode === 'dark') _setting(say('optGlow'), [say('on'), say('off')], comfort.glow ? 0 : 1, n => _comfortable('glow', n === 0));
-  _setting(say('optSound'), [say('on'), say('off')], _muted ? 1 : 0, n => {
-    _muted = n === 1;
-    saved.set('muted', _muted);
-  });
+  _soundRow = _setting(say('optSound'), [say('on'), say('off')], _muted ? 1 : 0, n => setMuted(n === 1));
+  for (const kind of Object.keys(volumes())) _volumeRow(kind);
   if (typeof gameOptions === 'function') gameOptions(_setting);
   _setting(say('optLog'), [say('showLog'), say('saveLog')], -1, n => {
     const text = _report();
@@ -417,11 +439,8 @@ function closeOptions() {
 }
 
 $('options').addEventListener('keydown', event => {
-  const by = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
-  if (!by || event.target.id === 'log') return;
-  const all = [...$('settings').querySelectorAll('button')];
-  const i = all.indexOf(document.activeElement);
-  all[(i + by + all.length) % all.length].focus();
+  if (!/^Arrow/.test(event.key) || event.target.id === 'log') return;
+  _goTo([...$('settings').querySelectorAll('button')], event.key);
 });
 
 for (const [id, act] of [
@@ -435,6 +454,15 @@ for (const [id, act] of [
   ['to-options-end', () => openOptions()],
 ])
   if ($(id)) $(id).onclick = act;
+
+// The focus goes from button to button: left and right through all of them, up and down to the next row.
+function _goTo(items, way) {
+  const spots = items.map(e => {
+    const r = e.getBoundingClientRect();
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+  });
+  items[toward(spots, items.indexOf(document.activeElement), way)].focus();
+}
 
 // The screens with a gamepad: the stick or the cross moves the focus, A presses, B goes back. With nothing chosen, A
 // does what Space does, or goes on from a pause. Start and the buttons in PAD do what they do for keys.
@@ -451,17 +479,7 @@ function _menu(key) {
     else if (state === 'title' && canLeave()) leaveGame();
     return;
   }
-  if (key.startsWith('Arrow') && items.length)
-    return items[
-      toward(
-        items.map(e => {
-          const r = e.getBoundingClientRect();
-          return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
-        }),
-        at,
-        key,
-      )
-    ].focus();
+  if (key.startsWith('Arrow') && items.length) return _goTo(items, key);
   if (key === 'press' && at >= 0) return items[at].click();
   if (key === 'press' && state === 'paused' && $('go-on')) return $('go-on').click();
   _pressed.add(key === 'press' ? 'Space' : key);

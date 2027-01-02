@@ -55,6 +55,18 @@ window.T = {
   layout,
   show,
   calm,
+  set audio(context) {
+    _audio = context;
+    _places = null;
+    score_.bus = null;
+  },
+  get muted() {
+    return _muted;
+  },
+  speakers,
+  sound,
+  noise,
+  volumes,
   name: NAME,
   words: WORDS[LANG],
   // The last moment of a game: how long it still lasts, and the way past it.

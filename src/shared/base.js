@@ -255,9 +255,14 @@ function pickPlane(y = 0) {
 }
 
 // Sound, synthesized so the game stays one file. Browsers allow it only after a key press or click.
+// A game names the kinds it has, and the step each starts at: `const SOUND_KINDS = { effects: 5, surroundings: 5, music: 5 };`
+// (also `voices`). Only these show in the options. SOUND_SAMPLES, in effects.js, says what is played when one is changed.
 let _audio = null;
 let _muted = saved.get('muted', false);
-let _limiter = null;
+let _volumes = null;
+const _mixers = new Map(); // one for each audio context: a game's band may have its own
+const volumes = () =>
+  (_volumes ??= keepVolumes(saved.get('volumes', null), typeof SOUND_KINDS === 'undefined' ? { effects: 5, music: 5 } : SOUND_KINDS));
 function _unlockSound() {
   try {
     _audio ??= new AudioContext();
@@ -265,21 +270,32 @@ function _unlockSound() {
   } catch {}
 }
 
-// Everything heard goes through here, so many sounds at once never crackle.
-function speakers() {
-  if (!_limiter) {
-    _limiter = _audio.createDynamicsCompressor();
-    _limiter.threshold.value = -14;
-    _limiter.ratio.value = 8;
-    _limiter.attack.value = 0.003;
-    _limiter.release.value = 0.2;
-    _limiter.connect(_audio.destination);
-  }
-  return _limiter;
+// Where a game's own audio nodes connect: speakers('music').  Everything heard goes through here, so the volumes count and many
+// sounds at once never crackle. A second context is not compressed again, since whoever needs one has a mix of its own.
+function speakers(kind = 'effects', context = _audio) {
+  if (!_mixers.has(context)) _mixers.set(context, createMixer(context, volumes(), _muted, context !== _audio));
+  return _mixers.get(context).input(kind);
+}
+
+function _mix() {
+  for (const mixer of _mixers.values()) mixer.set(volumes(), _muted);
+}
+
+function setMuted(muted) {
+  _muted = muted;
+  saved.set('muted', muted);
+  _mix();
+}
+
+function setVolume(kind, step) {
+  volumes()[kind] = step;
+  saved.set('volumes', volumes());
+  log('info', 'volume', { [kind]: step });
+  _mix();
 }
 
 let _hiss = null; // one second of noise, made once
-function sound(freq = 440, seconds = 0.1, type = 'square', slideTo = freq, volume = 0.15) {
+function sound(freq = 440, seconds = 0.1, type = 'square', slideTo = freq, volume = 0.15, kind = 'effects') {
   if (_muted || _audio?.state !== 'running') return;
   const t = _audio.currentTime;
   const osc = _audio.createOscillator();
@@ -289,13 +305,13 @@ function sound(freq = 440, seconds = 0.1, type = 'square', slideTo = freq, volum
   osc.frequency.exponentialRampToValueAtTime(Math.max(1, slideTo), t + seconds);
   gain.gain.setValueAtTime(volume, t);
   gain.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
-  osc.connect(gain).connect(speakers());
+  osc.connect(gain).connect(speakers(kind));
   osc.start(t);
   osc.stop(t + seconds);
 }
 
 // Noise for knocks, thuds, explosions and mechanical clicks: lower `tone` sounds duller.
-function noise(seconds = 0.15, volume = 0.2, tone = 2000) {
+function noise(seconds = 0.15, volume = 0.2, tone = 2000, kind = 'effects') {
   if (_muted || _audio?.state !== 'running') return;
   if (!_hiss) {
     _hiss = _audio.createBuffer(1, _audio.sampleRate, _audio.sampleRate);
@@ -312,7 +328,7 @@ function noise(seconds = 0.15, volume = 0.2, tone = 2000) {
   filter.frequency.value = tone;
   gain.gain.setValueAtTime(volume, t);
   gain.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
-  source.connect(filter).connect(gain).connect(speakers());
+  source.connect(filter).connect(gain).connect(speakers(kind));
   source.start(t, Math.random());
   source.stop(t + seconds);
 }

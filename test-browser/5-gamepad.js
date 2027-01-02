@@ -37,7 +37,7 @@ async () => {
   const all = id => [...document.querySelectorAll(`#${id} button`)].filter(e => shown(e) && !e.disabled);
   const round = async id => {
     const seen = new Set();
-    for (let i = 0; i < 60; i++) {
+    for (let i = 0; i < 150; i++) {
       await press(RIGHT);
       if (seen.has(document.activeElement)) break;
       seen.add(document.activeElement);
@@ -46,7 +46,7 @@ async () => {
     if (left.length || !seen.size) errs.push(`${id}: out of reach: ${left.map(e => e.textContent)}`);
   };
   const to = async e => {
-    for (let i = 0; i < 60 && document.activeElement !== e; i++) await press(RIGHT);
+    for (let i = 0; i < 150 && document.activeElement !== e; i++) await press(RIGHT);
     return document.activeElement === e;
   };
   const options = async (from, id) => {
@@ -67,7 +67,7 @@ async () => {
   await press(A);
   await round('options');
   const rows = [...document.querySelectorAll('#settings .row')];
-  const glow = rows.at(-2).querySelectorAll('button');
+  const glow = rows.find(r => r.nextSibling?.dataset.kind === 'all').querySelectorAll('button'); // sound on or off: it stands above the volumes
   const was = [...glow].findIndex(b => b.classList.contains('on'));
   await to(glow[1 - was]);
   await press(A);

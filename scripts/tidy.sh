@@ -13,5 +13,5 @@ mkdir -p "$deps"
   (cd "$deps" && npm ci --no-audit --no-fund --loglevel=error >&2)
   cp scripts/tidy-deps/package-lock.json "$deps/installed"
 ) 9>"$deps/lock"
-[[ $# -gt 0 ]] || mapfile -t files < <(find src test testlib test-browser scripts -name node_modules -prune -o \( -name '*.js' -o -name '*.mjs' \) -print 2>/dev/null | sort)
+[[ $# -gt 0 ]] || mapfile -t files < <(find src test testlib measure test-browser scripts -name node_modules -prune -o \( -name '*.js' -o -name '*.mjs' \) -print 2>/dev/null | sort)
 node scripts/tidy.mjs "$deps" "${@:-${files[@]}}"

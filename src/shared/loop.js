@@ -87,8 +87,8 @@ function _frame(dt) {
   _readPad();
 
   if (wasPressed('mute')) {
-    _muted = !_muted;
-    saved.set('muted', _muted);
+    setMuted(!_muted);
+    _markSound();
   }
   if (state === 'ending') _holdMoment(dt);
   else if (state === 'help') {

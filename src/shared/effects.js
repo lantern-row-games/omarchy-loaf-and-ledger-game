@@ -31,7 +31,7 @@ const shadows = moving => {
 
 // A quiet score made as it plays: a drone, a plucked harp wandering a mode, a drum when things are tense.
 const score_ = { bus: null, next: 0, beat: 0, at: 4 };
-function pluck(t, freq, length, volume, type = 'triangle') {
+function pluck(t, freq, length, volume, type = 'triangle', out = score_.bus) {
   const o = _audio.createOscillator();
   const v = _audio.createGain();
   o.type = type;
@@ -40,7 +40,7 @@ function pluck(t, freq, length, volume, type = 'triangle') {
   v.gain.linearRampToValueAtTime(volume, t + 0.012);
   if (type === 'sine') v.gain.linearRampToValueAtTime(0, t + length);
   else v.gain.exponentialRampToValueAtTime(0.0001, t + length);
-  o.connect(v).connect(score_.bus);
+  o.connect(v).connect(out);
   o.start(t);
   o.stop(t + length);
 }
@@ -54,10 +54,10 @@ function music(root, mode, tense, on) {
     echo.delayTime.value = 0.42;
     back.gain.value = 0.34;
     bus.gain.value = 0;
-    bus.connect(speakers());
+    bus.connect(speakers('music'));
     bus.connect(echo);
     echo.connect(back).connect(echo);
-    back.connect(speakers());
+    back.connect(speakers('music'));
   }
   const loud = _muted || !on ? 0 : 1;
   if (loud !== score_.loud) {
@@ -98,6 +98,62 @@ function music(root, mode, tense, on) {
     }
     score_.next += pulse;
   }
+}
+
+// The sound of a place, under everything else: call it for every picture, from draw(). Its layers are described in mixer.js. It
+// fades when `on` is false or 0, so when the round ends or pauses, and when the window is hidden. on: how loud, from 0 to 1.
+let _places = null;
+let _showPlace = 0; // until when it is heard in the options
+function ambience(name, layers, on = state === 'playing') {
+  if (_audio?.state !== 'running') return;
+  _places ??= createPlaces(_audio, speakers('surroundings'));
+  const shown = _audio.currentTime < _showPlace;
+  _places.play(name, layers, _muted || document.hidden ? 0 : shown ? 1 : Number(on));
+}
+
+// A hidden window draws no pictures, so nobody would tell the place to be quiet.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) _places?.hush();
+});
+
+// A knock on one of BODIES in mixer.js, or on a thing described the same way. volume: its loudest moment. pitch: higher is smaller and
+// lighter. pan: -1 left to 1 right. wait: in seconds. No two knocks are quite alike.
+const _knocks = new Map();
+function knockOn(body, { volume = 0.3, pitch = 1, pan = 0, wait = 0, kind = 'effects' } = {}) {
+  if (_muted || _audio?.state !== 'running') return;
+  if (!_knocks.has(body)) {
+    const data = bakeKnock(BODIES[body] ?? body, _audio.sampleRate, Math.random);
+    const buffer = _audio.createBuffer(1, data.length, _audio.sampleRate);
+    buffer.getChannelData(0).set(data);
+    _knocks.set(body, buffer);
+  }
+  const source = _audio.createBufferSource();
+  const gain = _audio.createGain();
+  const side = _audio.createStereoPanner();
+  source.buffer = _knocks.get(body);
+  source.playbackRate.value = pitch * (0.97 + Math.random() * 0.06);
+  gain.gain.value = volume;
+  side.pan.value = pan;
+  source.connect(gain).connect(side).connect(speakers(kind));
+  source.start(_audio.currentTime + wait);
+}
+
+// What is played when a volume is changed in the options. A game puts sounds of its own in SOUND_SAMPLES; one with voices should.
+const _samples = {
+  effects: () => sound(440, 0.12, 'square', 880),
+  surroundings: () => {
+    _showPlace = _audio.currentTime + 2.5;
+  },
+  voices: () => sound(190, 0.35, 'sawtooth', 150, 0.1, 'voices'),
+  music: () =>
+    [0, 4, 7].forEach((k, i) => pluck(_audio.currentTime + i * 0.18, 196 * 2 ** (k / 12), 1.1, 0.08, 'triangle', speakers('music'))),
+};
+
+function _playSample(kind) {
+  if (_muted || _audio?.state !== 'running') return;
+  const own = typeof SOUND_SAMPLES === 'undefined' ? {} : SOUND_SAMPLES;
+  const what = kind === 'all' ? 'effects' : kind;
+  (own[what] ?? _samples[what])();
 }
 
 // Draw many still parts as few: everything under a group that shares a material becomes one mesh.

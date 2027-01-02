@@ -375,6 +375,247 @@ const makeOf = id =>
 // pad: { id, mapping } of a connected one. One the browser doesn't know has its buttons in an order of its own: numbers only.
 const buttonName = (button, pad) =>
   button < 0 ? '—' : ((pad && pad.mapping !== 'standard' ? undefined : BUTTONS[makeOf(pad?.id ?? 'xbox')]?.[button]) ?? String(button + 1));
+// ---- Mixer: volumes, places that can be heard, and things that are knocked on ------------------------
+// Everything here is arithmetic, or works with any audio context it is given, so it can be tested without a page.
+// A volume is a step from 0 (off) to VOLUME_STEPS (as loud as the game was made). Ears hear steps of this square as even.
+const VOLUME_STEPS = 5;
+const volumeGain = step => (step / VOLUME_STEPS) ** 2;
+
+// kept: what an earlier visit saved, perhaps junk. first: the kinds of sound a game has, and the step each starts at.
+// The answer has `all`, for everything together, and the game's kinds. Steps of kinds it doesn't have are left out.
+function keepVolumes(kept, first) {
+  return Object.fromEntries(
+    Object.entries({ all: VOLUME_STEPS, ...first }).map(([kind, step]) => {
+      const was = kept?.[kind];
+      return [kind, Number.isInteger(was) && was >= 0 && was <= VOLUME_STEPS ? was : step];
+    }),
+  );
+}
+
+// The last thing before the loudspeakers: leaves everything below 0.8 as it is, and bends what is louder, so that it comes
+// near 1 and never passes it. For a WaveShaper, which reads the curve from -1 to 1: the sound is divided by CURVE_REACH first.
+const CURVE_REACH = 4;
+function safeCurve(points = 4097) {
+  const half = (points - 1) / 2;
+  return Float32Array.from({ length: points }, (_, i) => {
+    const x = ((i - half) / half) * CURVE_REACH;
+    const size = Math.abs(x);
+    return Math.sign(x) * (Math.min(size, 0.8) + 0.2 * Math.tanh(Math.max(0, size - 0.8) / 0.2));
+  });
+}
+
+// Each kind has an input of its own. They meet in a compressor, which keeps many sounds at once together, then in the curve
+// above, then in the volume of everything. bare: no compressor, for a context that has one of its own.
+function createMixer(context, volumes, silent = false, bare = false) {
+  const node = (make, set = {}) => {
+    const made = context[`create${make}`]();
+    for (const [name, value] of Object.entries(set)) made[name].value = value;
+    return made;
+  };
+  const inputs = {};
+  let steps = volumes;
+  const all = node('Gain', { gain: silent ? 0 : volumeGain(steps.all) });
+  const near = node('Gain', { gain: 1 / CURVE_REACH });
+  const curve = context.createWaveShaper();
+  curve.curve = safeCurve();
+  near.connect(curve).connect(all).connect(context.destination);
+  let meet = near;
+  if (!bare) {
+    meet = node('DynamicsCompressor', { threshold: -14, ratio: 8, attack: 0.003, release: 0.2 });
+    meet.connect(near);
+  }
+  const loudness = kind => volumeGain(steps[kind] ?? VOLUME_STEPS);
+  const turn = (one, gain) => one.gain.setTargetAtTime(gain, context.currentTime, 0.02);
+  return {
+    // Where a sound of this kind goes in.
+    input(kind) {
+      if (!inputs[kind]) {
+        inputs[kind] = node('Gain', { gain: loudness(kind) });
+        inputs[kind].connect(meet);
+      }
+      return inputs[kind];
+    },
+    set(next, quiet) {
+      steps = next;
+      turn(all, quiet ? 0 : volumeGain(steps.all));
+      for (const kind of Object.keys(inputs)) turn(inputs[kind], loudness(kind));
+    },
+  };
+}
+
+// ---- Surroundings ------------------------------------------------------------------------------------
+// A place is a list of layers, and becomes a few seconds of sound that end where they began, so nobody hears them repeat.
+//   { kind: 'hiss', low: 400, high: 60, volume: 0.02, sway: [3, 0.5] }   air, wind, water, a crowd far off
+//   { kind: 'hum', tones: [[50, 1], [100, 0.4]], volume: 0.01 }          lamps, engines, a ship
+//   { kind: 'drops', times: 30, tone: [900, 2400], decay: 90, volume: 0.05 }   fire, rain on a roof, a clock far off
+// low and high: how much of the noise is left, in Hz. sway: how many times a round it swells, and how deep, from 0 to 1.
+const FULL_TURN = Math.PI * 2;
+const swell = ([times, depth], share) => 1 - depth * (0.5 + 0.5 * Math.cos(FULL_TURN * Math.round(times) * share));
+
+// A soft filter that goes round twice: the second time it begins as it ended, so there is no seam.
+function lowpassRound(data, hz, rate) {
+  const k = 1 - Math.exp((-FULL_TURN * hz) / rate);
+  const out = new Float32Array(data.length);
+  let y = 0;
+  for (const from of [data, data])
+    from.forEach((v, i) => {
+      y += k * (v - y);
+      out[i] = y;
+    });
+  return out;
+}
+
+const layerOf = {
+  hiss(data, { low, high, volume, sway = [0, 0] }, rate, random) {
+    const white = Float32Array.from(data, () => random()); // from 0 to 1 will do: the second filter takes away what never changes
+    const dull = lowpassRound(white, low, rate);
+    const deep = lowpassRound(dull, high, rate);
+    const loud = Math.sqrt(dull.reduce((sum, v, i) => sum + (v - deep[i]) ** 2, 0) / data.length); // so that volume is how loud it is, whatever is left of it
+    dull.forEach((v, i) => {
+      data[i] += ((v - deep[i]) / loud) * volume * swell(sway, i / data.length);
+    });
+  },
+  hum(data, { tones, volume, sway = [0, 0] }, rate) {
+    for (const [hz, share] of tones) {
+      const rounds = 2 * Math.round((hz * data.length) / rate / 2); // even, so that both ears hear the same: see createPlaces
+      data.forEach((v, i) => {
+        data[i] = v + Math.sin((FULL_TURN * rounds * i) / data.length) * share * volume * swell(sway, i / data.length);
+      });
+    }
+  },
+  drops(data, { times, tone: [from, to], decay, volume }, rate, random) {
+    const length = Math.min(data.length, Math.ceil((7 / decay) * rate));
+    for (let n = 0; n < times; n++) {
+      const start = Math.floor(random() * data.length);
+      const hz = from + random() * (to - from);
+      const loud = volume * (0.3 + 0.7 * random());
+      for (let i = 0; i < length; i++)
+        data[(start + i) % data.length] += Math.sin((FULL_TURN * hz * i) / rate) * Math.exp((-i * decay) / rate) * loud;
+    }
+  },
+};
+
+function bakeLoop(layers, rate, seconds, random) {
+  const data = new Float32Array(Math.round(rate * seconds));
+  for (const layer of layers) layerOf[layer.kind](data, layer, rate, random);
+  return data;
+}
+
+// Plays one place at a time, and goes over from one to the next. Each is made when it is first heard, and kept.
+function createPlaces(context, out, { seconds = 16, random = Math.random } = {}) {
+  const made = new Map();
+  let now = null;
+  const fade = loud => {
+    now.loud = loud;
+    now.gain.gain.setTargetAtTime(loud, context.currentTime, 0.5);
+  };
+  const bake = layers => {
+    const rate = 24000; // nothing in a quiet room needs more
+    const buffer = context.createBuffer(2, rate * seconds, rate);
+    const left = bakeLoop(layers, rate, seconds, random);
+    const half = left.length / 2;
+    buffer.getChannelData(0).set(left);
+    buffer.getChannelData(1).set(left.subarray(half)); // the other ear is half a round ahead, which sounds wide
+    buffer.getChannelData(1).set(left.subarray(0, half), half);
+    return buffer;
+  };
+  return {
+    // name: the place, or null for none. loud: 0 to 1. Cheap to call for every picture.
+    play(name, layers, loud) {
+      if (now && now.name !== name) {
+        fade(0);
+        now.source.stop(context.currentTime + 4);
+        now = null;
+      }
+      if (!now) {
+        if (!loud || name === null) return;
+        if (!made.has(name)) made.set(name, bake(layers));
+        const source = context.createBufferSource();
+        const gain = context.createGain();
+        source.buffer = made.get(name);
+        source.loop = true;
+        gain.gain.value = 0;
+        source.connect(gain).connect(out);
+        source.start();
+        now = { name, source, gain, loud: 0 };
+      }
+      if (now.loud !== loud) fade(loud);
+    },
+    hush() {
+      if (now) fade(0);
+    },
+  };
+}
+
+// ---- Things that are knocked on ----------------------------------------------------------------------
+// hit: the touch itself, as [how loud, how soon it is over, how dull in Hz]. rings: the tones of the thing, as [Hz, how loud,
+// how soon over]. thump: what it lies on, as [from Hz, to Hz, how loud, how soon over]. "Soon over" is 1 / seconds.
+const BODIES = {
+  bone: {
+    hit: [0.9, 700, 7000],
+    rings: [
+      [1480, 0.45, 95],
+      [2530, 0.5, 120],
+      [4120, 0.3, 170],
+    ],
+    thump: [230, 130, 0.55, 48],
+  },
+  wood: {
+    hit: [0.6, 520, 3800],
+    rings: [
+      [620, 0.55, 60],
+      [1130, 0.4, 85],
+      [1890, 0.22, 120],
+    ],
+    thump: [190, 105, 0.7, 40],
+  },
+  stone: {
+    hit: [1, 900, 9000],
+    rings: [
+      [1950, 0.5, 130],
+      [3370, 0.4, 170],
+      [5240, 0.25, 230],
+    ],
+    thump: [410, 290, 0.6, 42],
+  },
+  knuckle: {
+    hit: [0.35, 380, 1500],
+    rings: [
+      [265, 0.6, 42],
+      [470, 0.35, 60],
+    ],
+    thump: [150, 88, 0.8, 34],
+  },
+  brass: {
+    hit: [0.5, 1200, 9000],
+    rings: [
+      [2140, 0.5, 26],
+      [3460, 0.4, 34],
+      [5230, 0.3, 48],
+      [7350, 0.15, 70],
+    ],
+    thump: [300, 190, 0.2, 60],
+  },
+  cloth: { hit: [1, 60, 900], rings: [], thump: [120, 75, 0.35, 40] },
+};
+
+// One knock, as loud as it can be: the loudest sample is 1. It lasts until nothing is left to hear.
+function bakeKnock({ hit, rings, thump }, rate, random) {
+  const last = Math.min(hit[1], thump[3], ...rings.map(([, , over]) => over));
+  const data = new Float32Array(Math.ceil((7 / last) * rate));
+  const k = 1 - Math.exp((-FULL_TURN * hit[2]) / rate);
+  let dull = 0;
+  let turned = 0;
+  data.forEach((_, i) => {
+    const t = i / rate;
+    dull += k * (random() * 2 - 1 - dull);
+    turned += (FULL_TURN * (thump[1] + (thump[0] - thump[1]) * Math.exp(-t * 60))) / rate;
+    data[i] = dull * hit[0] * Math.exp(-t * hit[1]) + Math.sin(turned) * thump[2] * Math.exp(-t * thump[3]);
+    for (const [hz, loud, over] of rings) data[i] += Math.sin(FULL_TURN * hz * t) * loud * Math.exp(-t * over);
+  });
+  const peak = data.reduce((most, v) => Math.max(most, Math.abs(v)), 0);
+  return data.map(v => v / peak);
+}
 // Every word the game shows, by language. Texts name keys as {Space}; numbers go in as {n}. f_...: the captions of the fights.
 const WORDS = {
   en: {
@@ -1230,6 +1471,13 @@ const SHARED_WORDS = {
     motionFull: 'Full',
     optGlow: 'Glow',
     optSound: 'Sound',
+    vol_all: 'Volume',
+    vol_effects: 'Effects',
+    vol_surroundings: 'Surroundings',
+    vol_voices: 'Voices',
+    vol_music: 'Music',
+    volumeOf: 'Volume: {what}',
+    soundIsOff: 'The sound is off',
     on: 'On',
     off: 'Off',
     optLog: 'Log',
@@ -1315,6 +1563,13 @@ const SHARED_WORDS = {
     motionFull: 'Completo',
     optGlow: 'Brilho',
     optSound: 'Som',
+    vol_all: 'Volume',
+    vol_effects: 'Efeitos',
+    vol_surroundings: 'Ambiente',
+    vol_voices: 'Vozes',
+    vol_music: 'Música',
+    volumeOf: 'Volume: {what}',
+    soundIsOff: 'O som está desligado',
     on: 'Ligado',
     off: 'Desligado',
     optLog: 'Registro',
@@ -1400,6 +1655,13 @@ const SHARED_WORDS = {
     motionFull: 'Completo',
     optGlow: 'Resplandor',
     optSound: 'Sonido',
+    vol_all: 'Volumen',
+    vol_effects: 'Efectos',
+    vol_surroundings: 'Ambiente',
+    vol_voices: 'Voces',
+    vol_music: 'Música',
+    volumeOf: 'Volumen: {what}',
+    soundIsOff: 'El sonido está apagado',
     on: 'Sí',
     off: 'No',
     optLog: 'Registro',
@@ -1486,6 +1748,13 @@ const SHARED_WORDS = {
     motionFull: 'Complet',
     optGlow: 'Halo',
     optSound: 'Son',
+    vol_all: 'Volume',
+    vol_effects: 'Effets',
+    vol_surroundings: 'Ambiance',
+    vol_voices: 'Voix',
+    vol_music: 'Musique',
+    volumeOf: 'Volume : {what}',
+    soundIsOff: 'Le son est coupé',
     on: 'Oui',
     off: 'Non',
     optLog: 'Journal',
@@ -1572,6 +1841,13 @@ const SHARED_WORDS = {
     motionFull: 'Voll',
     optGlow: 'Leuchten',
     optSound: 'Ton',
+    vol_all: 'Lautstärke',
+    vol_effects: 'Effekte',
+    vol_surroundings: 'Umgebung',
+    vol_voices: 'Stimmen',
+    vol_music: 'Musik',
+    volumeOf: 'Lautstärke: {what}',
+    soundIsOff: 'Der Ton ist aus',
     on: 'An',
     off: 'Aus',
     optLog: 'Protokoll',
@@ -1657,6 +1933,13 @@ const SHARED_WORDS = {
     motionFull: '完整',
     optGlow: '光晕',
     optSound: '声音',
+    vol_all: '音量',
+    vol_effects: '音效',
+    vol_surroundings: '环境声',
+    vol_voices: '人声',
+    vol_music: '音乐',
+    volumeOf: '音量：{what}',
+    soundIsOff: '声音已关闭',
     on: '开',
     off: '关',
     optLog: '日志',
@@ -1955,9 +2238,14 @@ function pickPlane(y = 0) {
 }
 
 // Sound, synthesized so the game stays one file. Browsers allow it only after a key press or click.
+// A game names the kinds it has, and the step each starts at: `const SOUND_KINDS = { effects: 5, surroundings: 5, music: 5 };`
+// (also `voices`). Only these show in the options. SOUND_SAMPLES, in effects.js, says what is played when one is changed.
 let _audio = null;
 let _muted = saved.get('muted', false);
-let _limiter = null;
+let _volumes = null;
+const _mixers = new Map(); // one for each audio context: a game's band may have its own
+const volumes = () =>
+  (_volumes ??= keepVolumes(saved.get('volumes', null), typeof SOUND_KINDS === 'undefined' ? { effects: 5, music: 5 } : SOUND_KINDS));
 function _unlockSound() {
   try {
     _audio ??= new AudioContext();
@@ -1965,21 +2253,32 @@ function _unlockSound() {
   } catch {}
 }
 
-// Everything heard goes through here, so many sounds at once never crackle.
-function speakers() {
-  if (!_limiter) {
-    _limiter = _audio.createDynamicsCompressor();
-    _limiter.threshold.value = -14;
-    _limiter.ratio.value = 8;
-    _limiter.attack.value = 0.003;
-    _limiter.release.value = 0.2;
-    _limiter.connect(_audio.destination);
-  }
-  return _limiter;
+// Where a game's own audio nodes connect: speakers('music').  Everything heard goes through here, so the volumes count and many
+// sounds at once never crackle. A second context is not compressed again, since whoever needs one has a mix of its own.
+function speakers(kind = 'effects', context = _audio) {
+  if (!_mixers.has(context)) _mixers.set(context, createMixer(context, volumes(), _muted, context !== _audio));
+  return _mixers.get(context).input(kind);
+}
+
+function _mix() {
+  for (const mixer of _mixers.values()) mixer.set(volumes(), _muted);
+}
+
+function setMuted(muted) {
+  _muted = muted;
+  saved.set('muted', muted);
+  _mix();
+}
+
+function setVolume(kind, step) {
+  volumes()[kind] = step;
+  saved.set('volumes', volumes());
+  log('info', 'volume', { [kind]: step });
+  _mix();
 }
 
 let _hiss = null; // one second of noise, made once
-function sound(freq = 440, seconds = 0.1, type = 'square', slideTo = freq, volume = 0.15) {
+function sound(freq = 440, seconds = 0.1, type = 'square', slideTo = freq, volume = 0.15, kind = 'effects') {
   if (_muted || _audio?.state !== 'running') return;
   const t = _audio.currentTime;
   const osc = _audio.createOscillator();
@@ -1989,13 +2288,13 @@ function sound(freq = 440, seconds = 0.1, type = 'square', slideTo = freq, volum
   osc.frequency.exponentialRampToValueAtTime(Math.max(1, slideTo), t + seconds);
   gain.gain.setValueAtTime(volume, t);
   gain.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
-  osc.connect(gain).connect(speakers());
+  osc.connect(gain).connect(speakers(kind));
   osc.start(t);
   osc.stop(t + seconds);
 }
 
 // Noise for knocks, thuds, explosions and mechanical clicks: lower `tone` sounds duller.
-function noise(seconds = 0.15, volume = 0.2, tone = 2000) {
+function noise(seconds = 0.15, volume = 0.2, tone = 2000, kind = 'effects') {
   if (_muted || _audio?.state !== 'running') return;
   if (!_hiss) {
     _hiss = _audio.createBuffer(1, _audio.sampleRate, _audio.sampleRate);
@@ -2012,7 +2311,7 @@ function noise(seconds = 0.15, volume = 0.2, tone = 2000) {
   filter.frequency.value = tone;
   gain.gain.setValueAtTime(volume, t);
   gain.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
-  source.connect(filter).connect(gain).connect(speakers());
+  source.connect(filter).connect(gain).connect(speakers(kind));
   source.start(t, Math.random());
   source.stop(t + seconds);
 }
@@ -2087,7 +2386,7 @@ const put_ = (id, text) => {
     body { color: var(--text); font-family: ${FACE}; } .key, .screen h1, button b { color: var(--bright); } .dim { color: var(--soft); }
     button { color: var(--text); border-color: var(--edge); } .row, #hud, #panel { flex-wrap: wrap; } .screen { overflow: auto; } .screen > div { margin: auto; max-width: min(92vw, 1000px); box-sizing: border-box; outline: none; }
     :focus-visible, .by-pad .screen :is(button, select, input, textarea, a):focus { outline: 3px solid var(--bright); outline-offset: 2px; } #settings.binds { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 0 26px; text-align: left; } #settings.binds > p { grid-column: 1 / -1; margin: 4px 0; } #options .binds .row { flex-wrap: nowrap; padding: 0; margin: 4px 0; } #options .binds .row > span { flex: 1; width: auto; margin: 0; text-align: left; } #settings.binds .row button { min-width: 4.6em; padding: 5px 9px; } #settings.binds .row .wide { min-width: 0; flex: 1; } .grab { outline: 3px solid var(--bright); } button.plain { background: none; border: none; padding: 4px 10px; font-size: 18px; } .away { position: fixed; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-    #options .row { align-items: center; justify-content: flex-start; margin: 10px 0; padding-left: calc(7.5em + 18px); } #options .row > span { width: 7.5em; margin-left: calc(-7.5em - 18px); text-align: right; margin-inline-end: 8px; } #log { width: min(80vw, 860px); height: 34vh; font: 13px monospace; background: var(--background); color: var(--text); pointer-events: auto; }
+    #options .row { align-items: center; justify-content: flex-start; margin: 10px 0; padding-left: calc(7.5em + 18px); } #options .row > span { width: 7.5em; margin-left: calc(-7.5em - 18px); text-align: right; margin-inline-end: 8px; } #options .steps button { min-width: 3.9em; padding-inline: 6px; } #log { width: min(80vw, 860px); height: 34vh; font: 13px monospace; background: var(--background); color: var(--text); pointer-events: auto; }
     /* Chinese may break after any letter: short labels stay whole, and no line is left with one letter. */
     button:lang(zh) { font-family: ${_face(true)}; } :where(h1, h2, button, td.key, .row > span, #hud > span):lang(zh) { word-break: keep-all; overflow-wrap: break-word; } :where(p, td):lang(zh) { text-wrap: pretty; }
     @media (max-height: 640px) { .screen > div { padding: 12px 24px; } .screen h1 { font-size: 34px; margin-bottom: 4px; } .screen p, button { font-size: 15px; } .row { margin: 5px 0 !important; } }
@@ -2213,6 +2512,30 @@ function _setting(name, choices, at, act) {
   return row;
 }
 
+// How loud: everything, then each kind of sound the game has. A change plays a little of that kind.
+let _soundRow = null;
+function _volumeRow(kind) {
+  const percent = new Intl.NumberFormat(tagOf(LANG), { style: 'percent' });
+  const steps = Array.from({ length: VOLUME_STEPS + 1 }, (_, step) => (step ? percent.format(step / VOLUME_STEPS) : say('off')));
+  const row = _setting(say(`vol_${kind}`), steps, volumes()[kind], step => {
+    setVolume(kind, step);
+    _playSample(kind);
+    if (_muted) urge(say('soundIsOff'));
+  });
+  if (kind !== 'all') row.setAttribute('aria-label', say('volumeOf', { what: say(`vol_${kind}`) }));
+  row.classList.add('steps');
+  row.dataset.kind = kind;
+}
+
+// The sound may be turned on or off with its key while the options are open.
+function _markSound() {
+  if (state !== 'options' || !_soundRow?.isConnected) return;
+  [..._soundRow.querySelectorAll('button')].forEach((b, n) => {
+    b.classList.toggle('on', n === Number(_muted));
+    b.setAttribute('aria-pressed', n === Number(_muted));
+  });
+}
+
 const _comfortable = (key, value) => {
   comfort[key] = value;
   saved.set('comfort', comfort);
@@ -2250,10 +2573,8 @@ function openOptions() {
     n => _comfortable('motion', ['auto', 'less', 'full'][n]),
   );
   if (PALETTE.mode === 'dark') _setting(say('optGlow'), [say('on'), say('off')], comfort.glow ? 0 : 1, n => _comfortable('glow', n === 0));
-  _setting(say('optSound'), [say('on'), say('off')], _muted ? 1 : 0, n => {
-    _muted = n === 1;
-    saved.set('muted', _muted);
-  });
+  _soundRow = _setting(say('optSound'), [say('on'), say('off')], _muted ? 1 : 0, n => setMuted(n === 1));
+  for (const kind of Object.keys(volumes())) _volumeRow(kind);
   if (typeof gameOptions === 'function') gameOptions(_setting);
   _setting(say('optLog'), [say('showLog'), say('saveLog')], -1, n => {
     const text = _report();
@@ -2442,11 +2763,8 @@ function closeOptions() {
 }
 
 $('options').addEventListener('keydown', event => {
-  const by = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
-  if (!by || event.target.id === 'log') return;
-  const all = [...$('settings').querySelectorAll('button')];
-  const i = all.indexOf(document.activeElement);
-  all[(i + by + all.length) % all.length].focus();
+  if (!/^Arrow/.test(event.key) || event.target.id === 'log') return;
+  _goTo([...$('settings').querySelectorAll('button')], event.key);
 });
 
 for (const [id, act] of [
@@ -2460,6 +2778,15 @@ for (const [id, act] of [
   ['to-options-end', () => openOptions()],
 ])
   if ($(id)) $(id).onclick = act;
+
+// The focus goes from button to button: left and right through all of them, up and down to the next row.
+function _goTo(items, way) {
+  const spots = items.map(e => {
+    const r = e.getBoundingClientRect();
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+  });
+  items[toward(spots, items.indexOf(document.activeElement), way)].focus();
+}
 
 // The screens with a gamepad: the stick or the cross moves the focus, A presses, B goes back. With nothing chosen, A
 // does what Space does, or goes on from a pause. Start and the buttons in PAD do what they do for keys.
@@ -2476,17 +2803,7 @@ function _menu(key) {
     else if (state === 'title' && canLeave()) leaveGame();
     return;
   }
-  if (key.startsWith('Arrow') && items.length)
-    return items[
-      toward(
-        items.map(e => {
-          const r = e.getBoundingClientRect();
-          return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
-        }),
-        at,
-        key,
-      )
-    ].focus();
+  if (key.startsWith('Arrow') && items.length) return _goTo(items, key);
   if (key === 'press' && at >= 0) return items[at].click();
   if (key === 'press' && state === 'paused' && $('go-on')) return $('go-on').click();
   _pressed.add(key === 'press' ? 'Space' : key);
@@ -5287,7 +5604,7 @@ const shadows = moving => {
 
 // A quiet score made as it plays: a drone, a plucked harp wandering a mode, a drum when things are tense.
 const score_ = { bus: null, next: 0, beat: 0, at: 4 };
-function pluck(t, freq, length, volume, type = 'triangle') {
+function pluck(t, freq, length, volume, type = 'triangle', out = score_.bus) {
   const o = _audio.createOscillator();
   const v = _audio.createGain();
   o.type = type;
@@ -5296,7 +5613,7 @@ function pluck(t, freq, length, volume, type = 'triangle') {
   v.gain.linearRampToValueAtTime(volume, t + 0.012);
   if (type === 'sine') v.gain.linearRampToValueAtTime(0, t + length);
   else v.gain.exponentialRampToValueAtTime(0.0001, t + length);
-  o.connect(v).connect(score_.bus);
+  o.connect(v).connect(out);
   o.start(t);
   o.stop(t + length);
 }
@@ -5310,10 +5627,10 @@ function music(root, mode, tense, on) {
     echo.delayTime.value = 0.42;
     back.gain.value = 0.34;
     bus.gain.value = 0;
-    bus.connect(speakers());
+    bus.connect(speakers('music'));
     bus.connect(echo);
     echo.connect(back).connect(echo);
-    back.connect(speakers());
+    back.connect(speakers('music'));
   }
   const loud = _muted || !on ? 0 : 1;
   if (loud !== score_.loud) {
@@ -5354,6 +5671,62 @@ function music(root, mode, tense, on) {
     }
     score_.next += pulse;
   }
+}
+
+// The sound of a place, under everything else: call it for every picture, from draw(). Its layers are described in mixer.js. It
+// fades when `on` is false or 0, so when the round ends or pauses, and when the window is hidden. on: how loud, from 0 to 1.
+let _places = null;
+let _showPlace = 0; // until when it is heard in the options
+function ambience(name, layers, on = state === 'playing') {
+  if (_audio?.state !== 'running') return;
+  _places ??= createPlaces(_audio, speakers('surroundings'));
+  const shown = _audio.currentTime < _showPlace;
+  _places.play(name, layers, _muted || document.hidden ? 0 : shown ? 1 : Number(on));
+}
+
+// A hidden window draws no pictures, so nobody would tell the place to be quiet.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) _places?.hush();
+});
+
+// A knock on one of BODIES in mixer.js, or on a thing described the same way. volume: its loudest moment. pitch: higher is smaller and
+// lighter. pan: -1 left to 1 right. wait: in seconds. No two knocks are quite alike.
+const _knocks = new Map();
+function knockOn(body, { volume = 0.3, pitch = 1, pan = 0, wait = 0, kind = 'effects' } = {}) {
+  if (_muted || _audio?.state !== 'running') return;
+  if (!_knocks.has(body)) {
+    const data = bakeKnock(BODIES[body] ?? body, _audio.sampleRate, Math.random);
+    const buffer = _audio.createBuffer(1, data.length, _audio.sampleRate);
+    buffer.getChannelData(0).set(data);
+    _knocks.set(body, buffer);
+  }
+  const source = _audio.createBufferSource();
+  const gain = _audio.createGain();
+  const side = _audio.createStereoPanner();
+  source.buffer = _knocks.get(body);
+  source.playbackRate.value = pitch * (0.97 + Math.random() * 0.06);
+  gain.gain.value = volume;
+  side.pan.value = pan;
+  source.connect(gain).connect(side).connect(speakers(kind));
+  source.start(_audio.currentTime + wait);
+}
+
+// What is played when a volume is changed in the options. A game puts sounds of its own in SOUND_SAMPLES; one with voices should.
+const _samples = {
+  effects: () => sound(440, 0.12, 'square', 880),
+  surroundings: () => {
+    _showPlace = _audio.currentTime + 2.5;
+  },
+  voices: () => sound(190, 0.35, 'sawtooth', 150, 0.1, 'voices'),
+  music: () =>
+    [0, 4, 7].forEach((k, i) => pluck(_audio.currentTime + i * 0.18, 196 * 2 ** (k / 12), 1.1, 0.08, 'triangle', speakers('music'))),
+};
+
+function _playSample(kind) {
+  if (_muted || _audio?.state !== 'running') return;
+  const own = typeof SOUND_SAMPLES === 'undefined' ? {} : SOUND_SAMPLES;
+  const what = kind === 'all' ? 'effects' : kind;
+  (own[what] ?? _samples[what])();
 }
 
 // Draw many still parts as few: everything under a group that shares a material becomes one mesh.
@@ -8072,8 +8445,8 @@ function _frame(dt) {
   _readPad();
 
   if (wasPressed('mute')) {
-    _muted = !_muted;
-    saved.set('muted', _muted);
+    setMuted(!_muted);
+    _markSound();
   }
   if (state === 'ending') _holdMoment(dt);
   else if (state === 'help') {
