@@ -1,6 +1,7 @@
 // Every sound of this game, for the page that page.mjs makes. Runs inside the game's page: see render.js.
 let done_ = new Set();
 const forgetSounds = () => {
+  wards = null;
   done_ = new Set();
 };
 // For a sound that is left out of all at once: played through `each`, but only the first time.
@@ -40,6 +41,9 @@ const SOUND_LIST = [
   { name: 'Won', play: () => endSound(1) },
   { name: 'Lost', play: () => endSound(-1) },
   { name: 'Before: lost or drawn', says: 'Version 1.1.0', play: before([], [[330, 0.5, 'triangle', 220, 0.14]]) },
+  { name: 'Bakery and office, even', says: 'Surroundings, all the time', each: () => surroundings(1, 0.5), seconds: 14 },
+  { name: 'The Loaf leads', says: 'More bakery', each: () => surroundings(1, 0.85), seconds: 14 },
+  { name: 'The Ledger leads', says: 'More office', each: () => surroundings(1, 0.15), seconds: 14 },
   // All of them at once never happens in a fight, so only the three loudest take part in that last recording.
   ...FIGHT_CUES.map(name => ({
     name: `Fight: ${name}`,

@@ -58,6 +58,7 @@ window.T = {
   set audio(context) {
     _audio = context;
     _places = null;
+    wards = null;
     score_.bus = null;
   },
   get muted() {

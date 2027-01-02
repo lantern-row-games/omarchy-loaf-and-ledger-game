@@ -38,7 +38,7 @@ It then appears in Game Vibes as **Loaf and Ledger**. To remove it: `omarchy gam
 | I | Read out where things stand |
 | O | Options, when paused or on the title |
 | Esc or P | Pause, resume, or go back to the list |
-| M | Sound on or off |
+| M | Sound on or off. The volumes are in the options |
 
 Every key and every gamepad button can be changed, in the options (`O`) under Controls: two keys and one button for each action. If something else already had the key, the two swap. Button names follow the gamepad: PlayStation, Xbox, Nintendo, or numbers for any other. `Esc` always pauses.
 

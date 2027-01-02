@@ -417,6 +417,36 @@ const clockText = side => {
 // ---- Sound: a bakery and an office -------------------------------------------------------------
 const SOUND_KINDS = { effects: 5, surroundings: 5, voices: 5, music: 5 };
 const SOUND_SAMPLES = { voices: () => cue('mumble') };
+const BAKERY = [
+  { kind: 'hiss', low: 240, high: 60, volume: 0.0043, sway: [2, 0.4] }, // the oven
+  { kind: 'drops', times: 30, tone: [900, 2600], decay: 300, volume: 0.0076 }, // crusts
+  { kind: 'drops', times: 5, tone: [180, 320], decay: 35, volume: 0.019 }, // dough, slapped down
+  { kind: 'drops', times: 3, tone: [2900, 3700], decay: 25, volume: 0.0059 }, // a bird, this early
+];
+const OFFICE = [
+  { kind: 'hiss', low: 500, high: 150, volume: 0.0017 }, // the room
+  { kind: 'hiss', low: 5500, high: 2800, volume: 0.0012, sway: [43, 1] }, // pens
+  { kind: 'drops', times: 9, tone: [700, 1100], decay: 150, volume: 0.014 }, // files put down
+  { kind: 'drops', times: 1, tone: [880, 881], decay: 2.5, volume: 0.0076 }, // a bell, far off
+];
+// The two play at once, the bakery to the left and the office to the right, each as loud as its side's share of the board.
+let wards = null;
+function surroundings(on, share) {
+  if (_audio?.state !== 'running') return;
+  wards ??= [-0.45, 0.45].map(pan => {
+    const side = _audio.createStereoPanner();
+    side.pan.value = pan;
+    side.connect(speakers('surroundings'));
+    return createPlaces(_audio, side);
+  });
+  const loud = _muted || document.hidden ? 0 : _audio.currentTime < _showPlace ? 1 : Number(on);
+  wards[0].play('bakery', BAKERY, loud * share);
+  wards[1].play('office', OFFICE, loud * (1 - share));
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) wards?.forEach(w => w.hush());
+});
+
 // The clock ticks through its last ten seconds, high and low in turn.
 const tock = left => knockOn('wood', { volume: 0.13, pitch: Math.ceil(left) % 2 ? 2.7 : 2.2 });
 
@@ -479,6 +509,7 @@ function draw(dt) {
   drawn = now;
   shadows(stirring || !calm() || now !== told || !playing);
   music(98, [0, 2, 4, 5, 7, 9, 10], !!fight || (playing && inCheck()), playing || state === 'title');
+  surroundings(playing || state === 'title', loafShare(game.p.b)); // first heard, and made, on the title
   const last = layMarks(idle);
   document.body.classList.toggle('playing', playing);
   if (heraldTimer > 0 && (heraldTimer -= dt) <= 0) $('herald').classList.remove('show');
