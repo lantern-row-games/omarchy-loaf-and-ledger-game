@@ -4,6 +4,7 @@ Numbers are MAJOR.MINOR.PATCH. MAJOR: something saved or shared from before no l
 
 ## Next
 
+- The page says its kind, number of players and controls in tags that Game Hunter can read.
 - Volumes in the options (`O`): one for everything, and one each for effects, surroundings, voices and music, in five steps down to off. A change plays a little of that kind. Sound on or off, and the key `M`, work as before.
 - The Loaf pads softly and the Ledger walks on hard heels. Check rings a shop bell. A promotion is an oven door for the Loaf and a stamp for the Ledger.
 - The last ten seconds of a clock tick.
